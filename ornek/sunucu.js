@@ -10,11 +10,13 @@
  */
 
 const SAAT_DILIMI = 'Europe/Istanbul';
-const SURUM = '2';          /* kod yenilenince artırılır, eksik sekmeler kendiliğinden eklenir */
+const SURUM = '3';          /* kod yenilenince artırılır, eksik sekmeler kendiliğinden eklenir */
 const OTURUM_SURESI = 21600; /* 6 saat (saniye) */
 const YOKLAMA_GUN = 120;     /* hocaya gösterilen geçmiş yoklama */
 const GECMIS_ODEV_GUN = 14;  /* hoca en fazla bu kadar geriye ödev girebilir */
 const SITE = 'https:\/\/yunusemregogebakan0-spec.github.io/elit-takip-sistemi-2.0/'; /* uygulamanın açıldığı sayfa */
+const ISLENEN = 'İşlediğimiz yere kadar'; /* soru sayısı yerine geçen seçenek */
+const OZET_GUN = 7;          /* günlük özet, haber verilmemiş velileri bu kadar gün hatırlatır */
 const ODEV_GUN = 180;        /* hocaya gösterilen geçmiş ödev ve birebir */
 
 const SEKMELER = {
@@ -22,13 +24,13 @@ const SEKMELER = {
   'Kullanıcılar': ['Kullanıcı No', 'Ad Soyad', 'Rol', 'Ders', 'Sınıflar', 'Kod', 'Telefon', 'Aktif', 'Giriş Anahtarı'],
   'Öğrenciler': ['Öğrenci No', 'Ad Soyad', 'Sınıf', 'Şube', 'Veli Adı', 'Veli Telefonu', 'Aktif', 'Veli Anahtarı'],
   'Gruplar': ['Grup No', 'Hoca No', 'Hoca', 'Grup', 'Öğrenciler', 'Ders Saatleri', 'Oluşturan', 'Silindi',
-    'Öğrenci Noları', 'Saat Kodları', 'Saat Başlangıcı'],
+    'Öğrenci Noları', 'Saat Kodları', 'Saat Başlangıcı', 'Kitaplar'],
   'Yoklamalar': ['Yoklama No', 'Hoca No', 'Hoca', 'Ders', 'Grup No', 'Grup', 'Tarih', 'Saat', 'Konu', 'Gelen', 'Toplam',
     'Gelmeyenler', 'Geç Kalanlar', 'Kitabını Getirmeyenler', 'Veliye Yazılan', 'Kayıt Zamanı', 'Silindi',
     'Durum Kodları', 'Mesaj Kodları', 'Ödev Yok'],
   'Ödevler': ['Ödev No', 'Hoca No', 'Hoca', 'Ders', 'Grup No', 'Grup', 'Ödev', 'Açıklama', 'Veriliş', 'Teslim', 'Yapan', 'Toplam',
     'Kısmen Yapanlar', 'Yapmayanlar', 'İdare Onayı', 'Onay Zamanı', 'Veliye Yazılan', 'Kayıt Zamanı', 'Silindi',
-    'Durum Kodları', 'Mesaj Kodları', 'Sonradan Girildi'],
+    'Durum Kodları', 'Mesaj Kodları', 'Sonradan Girildi', 'Konu', 'Soru', 'Kitap', 'Sayfa', 'Kontrol Günü'],
   'Birebirler': ['Birebir No', 'Hoca No', 'Hoca', 'Ders', 'Öğrenci No', 'Öğrenci', 'Tarih', 'Saat', 'Süre (dk)', 'Konu', 'Not', 'Durum',
     'Veliye Yazılan', 'Kayıt Zamanı', 'Silindi', 'Mesaj Kodları', 'Paket No'],
   'Paketler': ['Paket No', 'Öğrenci No', 'Öğrenci', 'Hoca No', 'Hoca', 'Ders', 'Toplam Saat', 'Başlangıç', 'Aktif', 'Silindi'],
@@ -70,7 +72,7 @@ function doPost(e) {
     ad = String(i.ad); arg = Array.isArray(i.arg) ? i.arg.slice(0, 3) : [];
     if (!Object.prototype.hasOwnProperty.call(acik, ad)) throw new Error('Bilinmeyen istek.');
     const f = acik[ad];
-    if (ad === 'girisYap') hazirla_();
+    if (ad === 'girisYap' || ad === 'anahtarlaGir') hazirla_();
     ISTEK_ = /^[0-9a-f]{24}$/.test(String(i.no)) ? i.no + String(arg[0]).slice(0, 16) : '';
     const sonuc = f.apply(null, arg);
     c = { tamam: true, sonuc: sonuc === undefined ? null : sonuc };
@@ -90,7 +92,7 @@ function disaAcik_() {
     veliVerisi: veliVerisi, veliBaglantilari: veliBaglantilari, denemeDetay: denemeDetay, denemeKaydet: denemeKaydet, denemeSil: denemeSil,
     gorusmeKaydet: gorusmeKaydet, gorusmeSil: gorusmeSil, duyuruKaydet: duyuruKaydet, duyuruSil: duyuruSil, ogrenciKaydet: ogrenciKaydet,
     ogrencileriYukle: ogrencileriYukle, kullaniciKaydet: kullaniciKaydet, kurumKaydet: kurumKaydet, kapiGiris: kapiGiris, paketKaydet: paketKaydet,
-    ornekVeri: ornekVeri,
+    ornekVeri: ornekVeri, ozetIsaretle: ozetIsaretle,
   };
 }
 
@@ -216,7 +218,7 @@ function hocaVerisi_(ortak, k, ogrenciler, gruplar) {
     haftalik: oku_('Haftalık Mesajlar').filter(function (m) { return m['Hafta'] === haftaBasi_() && m['Hoca No'] === k['Kullanıcı No']; }).map(function (m) { return m['Öğrenci No']; }),
     /* Türkçe hocası paragraf, sosyal hocası inkılap konularını da görür */
     konular: oku_('Konular').filter(function (x) { return x['Ders'] === k['Ders'] || x['Ders'] === DERS_ESI[k['Ders']]; })
-      .map(function (x) { return { sinif: x['Sınıf'], unite: x['Ünite'], konu: x['Konu'] }; }),
+      .map(function (x) { return { sinif: x['Sınıf'], unite: x['Ünite'], konu: x['Konu'], ders: x['Ders'] === k['Ders'] ? '' : x['Ders'] }; }),
   });
 }
 
@@ -241,7 +243,7 @@ function idareVerisi_(ortak, k, ogrenciler, gruplar, ayar) {
         kod: rol_(h) === 'idare' && h['Kullanıcı No'] !== k['Kullanıcı No'] ? '' : h['Kod'], anahtar: rol_(h) === 'idare' ? '' : h['Giriş Anahtarı'] };
     }),
     ogrenciler: ogrenciler.map(function (o) { return Object.assign(ogrenciNesne_(o), { secilir: evet_(o['Aktif']), aktif: evet_(o['Aktif']), veli: o['Veli Adı'], tel: o['Veli Telefonu'] }); }),
-    ozetler: ozetler_(), bugunDersler: bugunDersleri_(gruplar), paketler: paketler_(''), gorusmeler: gorusmeler_(k, 'idare'),
+    ozet: gunOzeti_(ortak.bugun, gruplar, odevler), ozetler: ozetler_(), bugunDersler: bugunDersleri_(gruplar), paketler: paketler_(''), gorusmeler: gorusmeler_(k, 'idare'),
     denemeler: oku_('Denemeler').filter(function (d) { return !evet_(d['Silindi']); }).map(denemeNesne_),
     girisler: oku_('Girişler').filter(function (g) { return g['Tarih'] === ortak.bugun; }).map(function (g) { return { ogrenci: g['Öğrenci No'], saat: g['Saat'] }; }),
     gruplar: gruplar.map(grupNesne_),
@@ -259,7 +261,7 @@ function grupNesne_(g) {
     id: g['Grup No'], hocaId: g['Hoca No'], hoca: g['Hoca'], ad: g['Grup'],
     ogrenciler: liste_(g['Öğrenci Noları']),
     saatler: liste_(g['Saat Kodları']).map(function (s) { return { g: Number(s.slice(0, 1)), s: s.slice(2) }; }),
-    saatBas: g['Saat Başlangıcı'], idareden: g['Oluşturan'] === 'İdare',
+    kitaplar: liste_(g['Kitaplar']), saatBas: g['Saat Başlangıcı'], idareden: g['Oluşturan'] === 'İdare',
   };
 }
 
@@ -276,6 +278,7 @@ function odevNesne_(o) {
     verilis: o['Veriliş'], teslim: o['Teslim'], onay: o['İdare Onayı'], sonradan: evet_(o['Sonradan Girildi']),
     yapan: Number(o['Yapan']) || 0, toplam: Number(o['Toplam']) || 0, kismen: o['Kısmen Yapanlar'], yapmayan: o['Yapmayanlar'],
     durumlar: coz_(o['Durum Kodları']), mesajlar: liste_(o['Mesaj Kodları']),
+    konu: o['Konu'], soru: o['Soru'], kitap: o['Kitap'], sayfa: o['Sayfa'], kontrol: kontrolGunu_(o),
   };
 }
 
@@ -353,15 +356,31 @@ function odevCokluKaydet(token, v) {
     if (!gruplar.length || gruplar.length > 20) throw new Error('En az bir grup seçin.');
     const isler = gruplar.map(function (id) { return { id: id, uye: liste_(benimGrubum_(k, id)['Öğrenci Noları']) }; });
     if (isler.some(function (i) { return !i.uye.length; })) throw new Error('Seçtiğiniz gruplardan birinde öğrenci yok.');
-    return isler.map(function (i) { return odevYaz_(k, { grupId: i.id, baslik: v.baslik, aciklama: v.aciklama, verilis: v.verilis, teslim: v.teslim, ogrenciler: i.uye }); });
+    return isler.map(function (i) { return odevYaz_(k, Object.assign({}, v, { gruplar: null, id: '', durumlar: null, grupId: i.id, ogrenciler: i.uye })); });
   });
+}
+/** Ödevin adı konu, kitap ve soru sayısından oluşur: "Basınç, Fen kitabı s. 42-47, 40 soru" */
+function odevAlanlari_(v) {
+  if (v.konu === undefined && v.kitap === undefined) return { 'Ödev': metinAl_(v.baslik, 160), 'Konu': '', 'Soru': '', 'Kitap': '', 'Sayfa': '' };
+  const konu = metinAl_(v.konu, 160), kitap = metinAl_(String(v.kitap || '').replace(/[;:]/g, ' '), 60), soru = metinAl_(v.soru, 30), sayfa = kitap ? metinAl_(v.sayfa, 12) : '';
+  if (soru && soru !== ISLENEN && !/^[1-9]\d{0,2}$/.test(soru)) throw new Error('Soru sayısını 1 ile 999 arasında yazın.');
+  const s = sayfa.split('-').map(Number);
+  if (sayfa && (!/^\d{1,4}(-\d{1,4})?$/.test(sayfa) || !s[0] || (s.length > 1 && s[1] < s[0]))) throw new Error('Sayfa aralığını kontrol edin.');
+  if (!konu && !kitap) throw new Error('Ödevin konusunu seçin ya da yazın.');
+  return { 'Ödev': [konu, kitap && kitap + (sayfa ? ' s. ' + sayfa : ''), soru === ISLENEN ? 'işlediğimiz yere kadar' : soru && soru + ' soru'].filter(String).join(', '), 'Konu': konu, 'Soru': soru, 'Kitap': kitap, 'Sayfa': sayfa };
+}
+/** Ödevde ilk kez yazılan kitap grubun listesine eklenir, sonrakinde hazır gelir. */
+function kitapHatirla_(g, kitap) {
+  const l = liste_(g['Kitaplar']);
+  if (!kitap || l.some(function (x) { return sadeAd_(x) === sadeAd_(kitap); })) return;
+  kaydet_('Gruplar', 'Grup No', { 'Grup No': g['Grup No'], 'Kitaplar': [kitap].concat(l).slice(0, 12).join(';') });
 }
 function odevYaz_(k, v) {
   const eski = v.id ? benimKaydim_(k, 'Ödevler', 'Ödev No', v.id) : null;
   const grupNo = eski ? eski['Grup No'] : v.grupId, birebir = grupNo === 'BIREBIR';
   const g = birebir ? null : eski ? bul_('Gruplar', 'Grup No', grupNo) : benimGrubum_(k, grupNo);
-  const baslik = metinAl_(v.baslik, 160), bugun = bugun_();
-  if (!baslik) throw new Error('Ödevin adını yazın.');
+  const alanlar = odevAlanlari_(v), bugun = bugun_();
+  if (!alanlar['Ödev']) throw new Error('Ödevin adını yazın.');
   const verilis = v.verilis ? tarih_(v.verilis) : eski ? eski['Veriliş'] : bugun, teslim = tarih_(v.teslim);
   if (!eski || verilis !== eski['Veriliş']) {
     if (verilis > bugun) throw new Error('Veriliş tarihi ileri bir gün olamaz.');
@@ -379,11 +398,12 @@ function odevYaz_(k, v) {
   if (!Object.keys(d).length) throw new Error('En az bir öğrenci seçin.');
   const satir = Object.assign({
     'Ödev No': eski ? eski['Ödev No'] : 'OD-' + kisaNo_(), 'Hoca No': k['Kullanıcı No'], 'Hoca': k['Ad Soyad'], 'Ders': k['Ders'],
-    'Grup No': grupNo, 'Grup': birebir ? 'Birebir' : g ? g['Grup'] : eski['Grup'], 'Ödev': baslik, 'Açıklama': metinAl_(v.aciklama, 500),
+    'Grup No': grupNo, 'Grup': birebir ? 'Birebir' : g ? g['Grup'] : eski['Grup'], 'Açıklama': metinAl_(v.aciklama, 500),
     'Veriliş': verilis, 'Teslim': teslim, 'Silindi': '',
     'Sonradan Girildi': verilis < bugun && (!eski || verilis !== eski['Veriliş']) ? 'Evet' : eski ? eski['Sonradan Girildi'] : '',
-  }, odevSonucu_(d, eski));
+  }, alanlar, odevSonucu_(d, eski));
   kaydet_('Ödevler', 'Ödev No', satir);
+  if (g) kitapHatirla_(g, alanlar['Kitap']);
   return odevNesne_(metneCevir_(satir));
 }
 /** Yoklaması girilen derste ödev verilmediğini not eder, hatırlatma kalkar. */
@@ -418,6 +438,7 @@ function odevSonucu_(d, eski) {
   });
   const bitti = idler.every(function (o) { return d[o] !== '-'; });
   const degisti = !eski || kodla_(d) !== eski['Durum Kodları'];
+  const isaretlendi = idler.some(function (o) { return d[o] !== '-' && d[o] !== eskiDurum[o]; }), bos = idler.every(function (o) { return d[o] === '-'; });
   return {
     'Yapan': idler.filter(function (o) { return d[o] === 'Y'; }).length, 'Toplam': idler.length,
     'Kısmen Yapanlar': sec('K'), 'Yapmayanlar': sec('N'),
@@ -425,6 +446,7 @@ function odevSonucu_(d, eski) {
     'Onay Zamanı': bitti && !degisti ? eski['Onay Zamanı'] : '',
     'Veliye Yazılan': mesajlar.length, 'Kayıt Zamanı': simdi_(),
     'Durum Kodları': kodla_(d), 'Mesaj Kodları': mesajlar.join(';'),
+    'Kontrol Günü': bos ? '' : isaretlendi ? bugun_() : eski['Kontrol Günü'],
   };
 }
 
@@ -514,7 +536,41 @@ function mesajIsaretle(token, v) {
   });
 }
 
+/** Günlük özetteki "Ulaştırıldı": Y yoklama, S ödev sonucu. Hoca kendi kaydını, idare bütün kayıtları işaretler. */
+function ozetIsaretle(token, v) {
+  return kilitli_(function () {
+    const k = kullanici_(token), rol = rol_(k), liste = Array.isArray(v.liste) ? v.liste : [];
+    if (rol === 'rehberlik') throw new Error('Bu işlem için yetkiniz yok.');
+    if (!liste.length || liste.length > 30) throw new Error('İşaretlenecek kayıt yok.');
+    const kayitlar = {}, degisen = { 'Yoklamalar': [], 'Ödevler': [] }, sonuc = {};
+    liste.forEach(function (x) {
+      if (x.cesit !== 'Y' && x.cesit !== 'S') throw new Error('Geçersiz mesaj türü.');
+      const sekme = x.cesit === 'Y' ? 'Yoklamalar' : 'Ödevler', alan = x.cesit === 'Y' ? 'Yoklama No' : 'Ödev No', a = sekme + x.id;
+      if (!kayitlar[a]) {
+        const r = rol === 'idare' ? bul_(sekme, alan, x.id) : benimKaydim_(k, sekme, alan, x.id);
+        if (!r || evet_(r['Silindi'])) throw new Error('Kayıt bulunamadı.');
+        kayitlar[a] = { satir: r._satir, sekme: sekme, durum: coz_(r['Durum Kodları']), mesaj: liste_(r['Mesaj Kodları']), id: r[alan] };
+      }
+      const c = kayitlar[a], kod = x.cesit + ':' + x.ogrenci;
+      if (!Object.prototype.hasOwnProperty.call(c.durum, x.ogrenci)) throw new Error('Öğrenci bu kayıtta yok.');
+      c.mesaj = c.mesaj.filter(function (m) { return m !== kod; }).concat(v.geriAl ? [] : [kod]);
+    });
+    Object.keys(kayitlar).forEach(function (a) {
+      const c = kayitlar[a]; sonuc[c.id] = c.mesaj;
+      degisen[c.sekme].push([c.satir, { 'Mesaj Kodları': c.mesaj.join(';'), 'Veliye Yazılan': c.mesaj.length }]);
+    });
+    Object.keys(degisen).forEach(function (s) { hucreleriYaz_(s, degisen[s]); });
+    return sonuc;
+  });
+}
+
 /* ------------------------------------------------------------------ grup */
+
+function kitapListesi_(l) {
+  const c = [];
+  l.forEach(function (x) { const m = metinAl_(String(x || '').replace(/[;:]/g, ' '), 60); if (m && !c.some(function (y) { return sadeAd_(y) === sadeAd_(m); })) c.push(m); });
+  return c.slice(0, 12).join(';');
+}
 
 function grupKaydet(token, v) {
   return kilitli_(function () {
@@ -553,6 +609,7 @@ function grupKaydet(token, v) {
       'Oluşturan': eski ? eski['Oluşturan'] : (idare ? 'İdare' : 'Hoca'), 'Silindi': '',
       'Öğrenci Noları': uyeler.join(';'), 'Saat Kodları': saatler.join(';'),
       'Saat Başlangıcı': eski && eski['Saat Kodları'] === saatler.join(';') ? eski['Saat Başlangıcı'] : bugun_(),
+      'Kitaplar': Array.isArray(v.kitaplar) ? kitapListesi_(v.kitaplar) : eski ? eski['Kitaplar'] : '',
     };
     kaydet_('Gruplar', 'Grup No', satir);
     return veri_(k);
@@ -800,6 +857,8 @@ function kurulum_() {
       return;
     }
     const s = t.insertSheet(ad), b = SEKMELER[ad];
+    /* Google yeni sekmeyi 26 sütunla açar */
+    if (b.length > s.getMaxColumns()) s.insertColumnsAfter(s.getMaxColumns(), b.length - s.getMaxColumns());
     s.getRange(1, 1, s.getMaxRows(), b.length).setNumberFormat('@');
     s.getRange(1, 1, 1, b.length).setValues([b]).setFontWeight('bold').setBackground('#dce7fb');
     s.setFrozenRows(1);
@@ -1499,6 +1558,58 @@ function ozetler_() {
   return c;
 }
 
+/** Ödevin işaretlendiği gün. Eski kayıtlarda yoksa teslim günü sayılır. */
+function kontrolGunu_(o) { return o['Kontrol Günü'] || (/:[YKNG](;|$)/.test(o['Durum Kodları']) ? o['Teslim'] : ''); }
+
+/**
+ * İdarenin günlük özeti. Kayıt olan son gün (dün, dün tatilse ondan önceki ders günü) ayrıntılı gelir;
+ * daha eski günlerden yalnızca haberi verilmemiş veli sayısı gelir.
+ */
+function gunOzeti_(bugun, gruplar, odevler) {
+  const bas = gunEkle_(bugun, -OZET_GUN), yok = oku_('Yoklamalar').filter(function (y) { return !evet_(y['Silindi']) && y['Tarih'] >= bas && y['Tarih'] < bugun; });
+  const od = odevler.map(function (o) { return [kontrolGunu_(o), o]; }).filter(function (x) { return x[0] >= bas && x[0] < bugun; });
+  const gun = yok.map(function (y) { return y['Tarih']; }).concat(od.map(function (x) { return x[0]; })).sort().pop() || '';
+  const satir = [], diger = [], eski = {}, ustuste = [];
+  const ekle = function (t, c, r, alan, o, d, ad) {
+    const yazildi = liste_(r['Mesaj Kodları']).indexOf(c + ':' + o) > -1;
+    if (t === gun) satir.push({ c: c, id: r[alan], o: o, t: t, s: c === 'Y' ? r['Saat'] : '', a: ad, h: r['Hoca'], d: r['Ders'], g: r['Grup'], m: yazildi });
+    else if (!yazildi) eski[r['Hoca']] = (eski[r['Hoca']] || 0) + 1;
+  };
+  yok.forEach(function (y) {
+    const d = coz_(y['Durum Kodları']);
+    Object.keys(d).forEach(function (o) {
+      if (d[o] === 'Y') ekle(y['Tarih'], 'Y', y, 'Yoklama No', o, d[o], y['Konu']);
+      else if (y['Tarih'] === gun && (d[o].charAt(0) === 'K' || /x$/.test(d[o]))) diger.push({ o: o, n: (d[o].charAt(0) === 'K' ? ['geç kaldı'] : []).concat(/x$/.test(d[o]) ? ['kitabını getirmedi'] : []).join(', '), h: y['Hoca'], g: y['Grup'] });
+    });
+  });
+  od.forEach(function (x) {
+    const d = coz_(x[1]['Durum Kodları']);
+    Object.keys(d).forEach(function (o) {
+      if (d[o] === 'N') ekle(x[0], 'S', x[1], 'Ödev No', o, d[o], x[1]['Ödev']);
+      else if (d[o] === 'K' && x[0] === gun) diger.push({ o: o, n: 'ödevini kısmen yaptı', h: x[1]['Hoca'], g: x[1]['Grup'] });
+    });
+  });
+  /* Aynı dersin son ödevlerini arka arkaya yapmayanlar: öğrenci ders günü gelmediyse o ödev sayılmaz */
+  const seri = {};
+  odevler.filter(function (o) { return o['Teslim'] >= gunEkle_(bugun, -60); }).sort(function (a, b) { return a['Teslim'] < b['Teslim'] ? 1 : a['Teslim'] > b['Teslim'] ? -1 : 0; }).forEach(function (o) {
+    const d = coz_(o['Durum Kodları']);
+    Object.keys(d).forEach(function (id) {
+      if (!/^[YKN]$/.test(d[id])) return;
+      const x = seri[id + '|' + o['Hoca No']] = seri[id + '|' + o['Hoca No']] || { o: id, h: o['Hoca'], d: o['Ders'], n: 0, son: o['Teslim'], bitti: false };
+      if (d[id] === 'N' && !x.bitti) x.n++; else x.bitti = true;
+    });
+  });
+  Object.keys(seri).forEach(function (a) { const x = seri[a]; if (x.n >= 3 && x.son >= gunEkle_(bugun, -21)) ustuste.push({ o: x.o, h: x.h, d: x.d, n: x.n }); });
+  /* O gün programda olup yoklaması girilmeyen dersler */
+  const girilen = {}, g = gun ? String(new Date(gun + 'T12:00:00Z').getUTCDay() || 7) : '', girilmeyen = [];
+  yok.forEach(function (y) { if (y['Tarih'] === gun) girilen[y['Grup No'] + y['Saat']] = true; });
+  if (gun) gruplar.forEach(function (x) {
+    if (x['Saat Başlangıcı'] > gun) return;
+    liste_(x['Saat Kodları']).forEach(function (s) { if (s.charAt(0) === g && !girilen[x['Grup No'] + s.slice(2)]) girilmeyen.push({ h: x['Hoca'], g: x['Grup'], s: s.slice(2) }); });
+  });
+  return { gun: gun, satir: satir, diger: diger, eski: eski, ustuste: ustuste.sort(function (a, b) { return b.n - a.n; }), girilmeyen: girilmeyen.sort(function (a, b) { return a.s < b.s ? -1 : 1; }), ders: Object.keys(girilen).length };
+}
+
 /** Bugünkü dersler: haftalık programdan gelenler ve ayrıca açılanlar. */
 function bugunDersleri_(gruplar) {
   const b = bugun_(), g = String(new Date(b + 'T12:00:00Z').getUTCDay() || 7), m = {};
@@ -1566,42 +1677,45 @@ function ornekEkle_() {
       'Veli Adı': ad.split(' ')[1] + ' ailesi', 'Veli Telefonu': i === 6 ? '' : '0500 000 00 ' + no, 'Aktif': 'Evet', 'Veli Anahtarı': yeniAnahtar_() });
   });
   const g = Number(new Date(bugun + 'T12:00:00Z').getUTCDay()) || 7, gun = function (n) { return (g - 1 + n + 7) % 7 + 1; };
-  const grup = function (no, h, ad, uye, saat, kim) {
+  const grup = function (no, h, ad, uye, saat, kim, kitap) {
     ekle('Gruplar', 'Grup No', { 'Grup No': no, 'Hoca No': h[0], 'Hoca': h[1], 'Grup': ad,
       'Öğrenciler': uye.map(function (u) { return adlar[u - 1]; }).join(', '), 'Ders Saatleri': '', 'Oluşturan': kim, 'Silindi': '',
       'Öğrenci Noları': uye.map(function (u) { return 'ORN-' + ('0' + u).slice(-2); }).join(';'), 'Saat Kodları': saat.sort().join(';'),
-      'Saat Başlangıcı': gunEkle_(bugun, -21) });
+      'Saat Başlangıcı': gunEkle_(bugun, -21), 'Kitaplar': kitap || '' });
   };
-  grup('ORN-G1', hocalar[0], '8. sınıf Fen LGS', [1, 2, 3, 4, 5, 6], [gun(0) + '-16:40', gun(-2) + '-16:40', gun(3) + '-16:40'], 'İdare');
-  grup('ORN-G2', hocalar[0], '7. sınıf Fen', [12, 13, 14, 15], [gun(0) + '-18:20', gun(-1) + '-17:30'], 'Hoca');
+  grup('ORN-G1', hocalar[0], '8. sınıf Fen LGS', [1, 2, 3, 4, 5, 6], [gun(0) + '-16:40', gun(-2) + '-16:40', gun(3) + '-16:40'], 'İdare', 'Fen soru bankası;LGS deneme kitabı');
+  grup('ORN-G2', hocalar[0], '7. sınıf Fen', [12, 13, 14, 15], [gun(0) + '-18:20', gun(-1) + '-17:30'], 'Hoca', 'Fen soru bankası');
   grup('ORN-G4', hocalar[0], '6. sınıf Fen', [16, 17, 18], [gun(-3) + '-15:00', gun(1) + '-11:00'], 'Hoca');
   grup('ORN-G5', hocalar[0], '5. sınıf Fen', [19, 20], [gun(2) + '-12:00'], 'Hoca');
   grup('ORN-G3', hocalar[1], '8. sınıf sayısal', [1, 2, 7, 8, 9, 10, 11], [gun(0) + '-15:00', gun(-3) + '-15:00'], 'İdare');
-  const yoklama = function (h, g, ad, fark, saat, konu, kod) {
+  const yoklama = function (h, g, ad, fark, saat, konu, kod, yazilan) {
     const t = gunEkle_(bugun, fark), d = coz_(kod);
     ekle('Yoklamalar', 'Yoklama No', { 'Yoklama No': g + '_' + t + '_' + saat.replace(':', ''), 'Hoca No': h[0], 'Hoca': h[1], 'Ders': h[2], 'Grup No': g, 'Grup': ad,
       'Tarih': t, 'Saat': saat, 'Konu': konu, 'Gelen': Object.keys(d).filter(function (o) { return d[o] !== 'Y'; }).length, 'Toplam': Object.keys(d).length,
       'Gelmeyenler': Object.keys(d).filter(function (o) { return d[o] === 'Y'; }).map(function (o) { return adlar[Number(o.slice(4)) - 1]; }).join(', '),
-      'Kayıt Zamanı': t + ' 19:00', 'Durum Kodları': kod });
+      'Kayıt Zamanı': t + ' 19:00', 'Durum Kodları': kod, 'Mesaj Kodları': yazilan || '', 'Veliye Yazılan': liste_(yazilan).length });
   };
   yoklama(hocalar[0], 'ORN-G1', '8. sınıf Fen LGS', -2, '16:40', 'Basınç', 'ORN-01:G;ORN-02:G;ORN-03:Kx;ORN-04:G;ORN-05:Y;ORN-06:G');
-  yoklama(hocalar[0], 'ORN-G1', '8. sınıf Fen LGS', -4, '16:40', 'DNA ve Genetik Kod', 'ORN-01:G;ORN-02:Y;ORN-03:G;ORN-04:G;ORN-05:G;ORN-06:Gx');
+  yoklama(hocalar[0], 'ORN-G1', '8. sınıf Fen LGS', -4, '16:40', 'DNA ve Genetik Kod', 'ORN-01:G;ORN-02:Y;ORN-03:G;ORN-04:G;ORN-05:G;ORN-06:Gx', 'Y:ORN-02');
   yoklama(hocalar[0], 'ORN-G2', '7. sınıf Fen', -7, '18:20', 'Vücudumuzdaki Sistemler', 'ORN-12:G;ORN-13:G;ORN-14:K;ORN-15:G');
-  yoklama(hocalar[0], 'ORN-G4', '6. sınıf Fen', -3, '15:00', 'Canlılarda Sistemler', 'ORN-16:G;ORN-17:Y;ORN-18:G');
+  yoklama(hocalar[0], 'ORN-G4', '6. sınıf Fen', -3, '15:00', 'Canlılarda Sistemler', 'ORN-16:G;ORN-17:Y;ORN-18:G', 'Y:ORN-17');
   yoklama(hocalar[0], 'ORN-G4', '6. sınıf Fen', -6, '11:00', 'Kuvvetin Etkisinde Hareket', 'ORN-16:G;ORN-17:G;ORN-18:G');
   yoklama(hocalar[0], 'ORN-G5', '5. sınıf Fen', -5, '12:00', 'Canlıların Yapısına Yolculuk', 'ORN-19:G;ORN-20:G');
-  yoklama(hocalar[1], 'ORN-G3', '8. sınıf sayısal', -3, '15:00', 'Olasılık', 'ORN-01:G;ORN-02:G;ORN-07:G;ORN-08:Y;ORN-09:G;ORN-10:G;ORN-11:K');
-  const odev = function (no, h, g, ad, baslik, aciklama, v, t, kod, onay) {
+  yoklama(hocalar[1], 'ORN-G3', '8. sınıf sayısal', -3, '15:00', 'Olasılık', 'ORN-01:G;ORN-02:G;ORN-07:G;ORN-08:Y;ORN-09:G;ORN-10:G;ORN-11:K', 'Y:ORN-08');
+  yoklama(hocalar[1], 'ORN-G3', '8. sınıf sayısal', -1, '13:00', 'Cebirsel İfadeler', 'ORN-01:G;ORN-02:G;ORN-07:Y;ORN-08:K;ORN-09:Y;ORN-10:Gx;ORN-11:G', 'Y:ORN-09');
+  const odev = function (no, h, g, ad, baslik, aciklama, v, t, kod, onay, ek) {
     const d = coz_(kod), sec = function (x) { return Object.keys(d).filter(function (o) { return d[o] === x; }).map(function (o) { return adlar[Number(o.slice(4)) - 1]; }); };
-    ekle('Ödevler', 'Ödev No', { 'Ödev No': no, 'Hoca No': h[0], 'Hoca': h[1], 'Ders': h[2], 'Grup No': g, 'Grup': ad, 'Ödev': baslik, 'Açıklama': aciklama,
+    ekle('Ödevler', 'Ödev No', Object.assign({ 'Ödev No': no, 'Hoca No': h[0], 'Hoca': h[1], 'Ders': h[2], 'Grup No': g, 'Grup': ad, 'Ödev': baslik, 'Açıklama': aciklama,
       'Veriliş': gunEkle_(bugun, v), 'Teslim': gunEkle_(bugun, t), 'Yapan': sec('Y').length, 'Toplam': Object.keys(d).length,
-      'Kısmen Yapanlar': sec('K').join(', '), 'Yapmayanlar': sec('N').join(', '), 'İdare Onayı': onay, 'Kayıt Zamanı': gunEkle_(bugun, v) + ' 19:00', 'Durum Kodları': kod });
+      'Kısmen Yapanlar': sec('K').join(', '), 'Yapmayanlar': sec('N').join(', '), 'İdare Onayı': onay, 'Kayıt Zamanı': gunEkle_(bugun, v) + ' 19:00', 'Durum Kodları': kod }, ek && odevAlanlari_(ek), ek && { 'Kontrol Günü': ek.kontrol ? gunEkle_(bugun, ek.kontrol) : '', 'Mesaj Kodları': ek.mesaj || '', 'Veliye Yazılan': liste_(ek.mesaj).length }));
   };
-  odev('ORN-O1', hocalar[0], 'ORN-G1', '8. sınıf Fen LGS', 'Haftalık tekrar, 110 soru', '1. ünite 10, 2. ünite 30, 3. ünite 30, 4. ünite 40 soru', -7, 0, 'ORN-01:-;ORN-02:-;ORN-03:-;ORN-04:-;ORN-05:-;ORN-06:-', '');
-  odev('ORN-O2', hocalar[0], 'ORN-G2', '7. sınıf Fen', 'Vücudumuzdaki Sistemler, 40 soru', 'Test 6 ve 7', -2, 5, 'ORN-12:-;ORN-13:-;ORN-14:-;ORN-15:-', '');
-  odev('ORN-O3', hocalar[0], 'ORN-G1', '8. sınıf Fen LGS', 'Basınç tarama testi', '', -11, -4, 'ORN-01:Y;ORN-02:Y;ORN-03:K;ORN-04:Y;ORN-05:N;ORN-06:Y', 'Bekliyor');
+  odev('ORN-O1', hocalar[0], 'ORN-G1', '8. sınıf Fen LGS', 'Haftalık tekrar, 110 soru', '1. ünite 10, 2. ünite 30, 3. ünite 30, 4. ünite 40 soru', -7, 0, 'ORN-01:-;ORN-02:-;ORN-03:-;ORN-04:-;ORN-05:-;ORN-06:-', '', { konu: 'Haftalık tekrar', soru: '110' });
+  odev('ORN-O7', hocalar[0], 'ORN-G1', '8. sınıf Fen LGS', '', '', -4, -2, 'ORN-01:Y;ORN-02:N;ORN-03:K;ORN-04:Y;ORN-05:N;ORN-06:Y', 'Onaylandı', { konu: 'DNA ve Genetik Kod', kitap: 'Fen soru bankası', sayfa: '42-47', soru: ISLENEN, kontrol: -1 });
+  odev('ORN-O8', hocalar[0], 'ORN-G1', '8. sınıf Fen LGS', '', '', -16, -11, 'ORN-01:Y;ORN-02:Y;ORN-03:Y;ORN-04:Y;ORN-05:N;ORN-06:Y', 'Onaylandı', { konu: 'Mevsimler ve İklim', soru: '40', kontrol: -11, mesaj: 'S:ORN-05' });
+  odev('ORN-O2', hocalar[0], 'ORN-G2', '7. sınıf Fen', 'Vücudumuzdaki Sistemler, 40 soru', 'Test 6 ve 7', -2, 5, 'ORN-12:-;ORN-13:-;ORN-14:-;ORN-15:-', '', { konu: 'Vücudumuzdaki Sistemler', soru: '40' });
+  odev('ORN-O3', hocalar[0], 'ORN-G1', '8. sınıf Fen LGS', 'Basınç tarama testi', '', -11, -4, 'ORN-01:Y;ORN-02:Y;ORN-03:K;ORN-04:Y;ORN-05:N;ORN-06:Y', 'Bekliyor', { konu: 'Basınç tarama testi', kontrol: -4, mesaj: 'S:ORN-05' });
   odev('ORN-O6', hocalar[0], 'ORN-G4', '6. sınıf Fen', 'Sistemler çalışma kâğıdı', '', -9, -2, 'ORN-16:Y;ORN-17:N;ORN-18:Y', 'Onaylandı');
-  odev('ORN-O4', hocalar[1], 'ORN-G3', '8. sınıf sayısal', 'Olasılıktan 210 soru', '', -10, -3, 'ORN-01:Y;ORN-02:K;ORN-07:Y;ORN-08:N;ORN-09:Y;ORN-10:Y;ORN-11:Y', 'Bekliyor');
+  odev('ORN-O4', hocalar[1], 'ORN-G3', '8. sınıf sayısal', 'Olasılıktan 210 soru', '', -10, -3, 'ORN-01:Y;ORN-02:K;ORN-07:Y;ORN-08:N;ORN-09:Y;ORN-10:Y;ORN-11:Y', 'Bekliyor', { konu: 'Olasılık', soru: '210', kontrol: -3 });
   odev('ORN-O5', hocalar[1], 'ORN-G3', '8. sınıf sayısal', 'Cebirsel ifadeler tarama testi', 'Test 4 ve 5', -3, 4, 'ORN-01:-;ORN-02:-;ORN-07:-;ORN-08:-;ORN-09:-;ORN-10:-;ORN-11:-', '');
   const birebir = function (no, h, o, fark, saat, sure, konu, durum) {
     ekle('Birebirler', 'Birebir No', { 'Birebir No': no, 'Hoca No': h[0], 'Hoca': h[1], 'Ders': h[2], 'Öğrenci No': 'ORN-' + ('0' + o).slice(-2), 'Öğrenci': adlar[o - 1],

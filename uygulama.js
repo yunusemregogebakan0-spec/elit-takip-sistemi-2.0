@@ -101,6 +101,7 @@ const e = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp
 const KURUM = 'Elit Eğitim'; /* giriş ekranında ve Ayarlar boşken yazar */
 const UYG = 'Elit Takip Sistemi 2.0';
 const BB = 'BIREBIR'; /* ödevde grup yerine birebir öğrencileri */
+const ISLENEN = 'İşlediğimiz yere kadar';
 const WA = 'https:\/\/wa.me/';
 const GUN = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 const GUNU = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
@@ -123,15 +124,16 @@ const IKON = {
   gorusme: ikon('<path d="M4 5h16v11H9l-5 4z"/>'), grup: ikon('<circle cx="9" cy="8" r="3.500"/><path d="M3 20c0-4 2.500-6 6-6s6 2 6 6M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c2 .8 3 2.800 3 5.500"/>'),
   onay: ikon('<path d="M4 12.500l5 5L20 6.500"/>'), hoca: ikon('<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.500 3-7 8-7s8 2.500 8 7"/>'), kapi: ikon('<path d="M6 21V4h12v17M3 21h18M14 12v1"/>'),
   paket: ikon('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/>'), duyuru: ikon('<path d="M4 10v4h4l7 5V5l-7 5zM18.500 9a4 4 0 0 1 0 6"/>'), ayar: ikon('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'),
+  ozet: ikon('<path d="M4 6h16M4 12h8M4 18h7M14.500 16.500l2.500 2.500 4.500-5"/>'), asagi: ikon('<path d="M6 9.500l6 6 6-6"/>'),
   arti: ikon('<path d="M12 5v14M5 12h14"/>'), ara: ikon('<circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/>'), gecmis: ikon('<path d="M4 12a8 8 0 1 0 2.500-5.800M4 4v4h4M12 8v4.500l3 2"/>'), karne: ikon('<path d="M6 3h12v18l-6-3.500L6 21zM9.500 8h5M9.500 12h5"/>'),
   menu: ikon('<path d="M4 7h16M4 12h16M4 17h16"/>'), yenile: ikon('<path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/>'), cik: ikon('<path d="M14 4h5v16h-5M4 12h11M11 8l4 4-4 4"/>'), kisayol: ikon('<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M12 8v6M9.500 11.500L12 14l2.500-2.500"/>'),
 };
 
 /* ------------------------------------------------------------------ durum */
 let V = null, FORM = null;
-const S = { api: '', token: null, unite: '', karne: null, sekme: 'genel', once: '', sinif: '', alt: 'gunluk', kayitGun: '30', donem: 'otuz', bbGor: 'kayit', ara: '', gun: null, ekDersler: [], ders: null, odev: null, odevForm: null, grup: null, yukle: null, deneme: null, dosya: null, dosyaTur: 'hepsi', dosyaSay: 25, suz: 'guncel', ogGor: 'liste', takip: 'takip', secili: {}, mesaj: 'S', hata: '', linkler: null };
+const S = { api: '', token: null, unite: '', karne: null, sekme: 'genel', gunAlt: 'kisa', ozetSuz: 'bekleyen', ofAcik: false, ofAra: '', once: '', sinif: '', alt: 'gunluk', kayitGun: '30', donem: 'otuz', bbGor: 'kayit', ara: '', gun: null, ekDersler: [], ders: null, odev: null, odevForm: null, grup: null, yukle: null, deneme: null, dosya: null, dosyaTur: 'hepsi', dosyaSay: 25, suz: 'guncel', ogGor: 'liste', takip: 'takip', secili: {}, mesaj: 'S', hata: '', linkler: null };
 const kirli = () => [S.ders, S.odev, S.odevForm, S.grup, S.yukle].some(x => x && x.kirli);
-const kapat = () => { S.ders = S.odev = S.odevForm = S.grup = S.yukle = S.deneme = S.dosya = S.karne = null; S.ara = S.unite = ''; };
+const kapat = () => { S.ders = S.odev = S.odevForm = S.grup = S.yukle = S.deneme = S.dosya = S.karne = null; S.ara = S.unite = S.ofAra = ''; S.ofAcik = false; };
 const ogr = id => V.ogrenciler.find(o => o.id === id) || { id, ad: 'Kayıtta olmayan öğrenci', sinif: '', sube: '' };
 const sube = o => o.sinif ? o.sinif + '-' + o.sube : '';
 const sirala = idler => idler.slice().sort((a, b) => ogr(a).ad.localeCompare(ogr(b).ad, 'tr'));
@@ -276,7 +278,7 @@ const nedenler = oz => {
 const marka = (logo, kurum) => (/^data:image\/(png|jpeg|webp);base64,/.test(logo || '') ? `<img class="logo" src="${e(logo)}" alt="${e(kurum || KURUM)}">` : `<b>${e(kurum || KURUM)}</b>`);
 const MENU = {
   hoca: [['genel', 'Bugün', 'genel'], ['yoklama', 'Yoklama', 'yoklama', () => eksikDers()], ['odevler', 'Ödevler', 'odev', () => kontrolBekleyen().length], ['birebir', 'Birebir', 'birebir', () => gecenPlan().length], ['ogrenciler', 'Öğrencilerim', 'ogrenci'], ['denemeler', 'Denemeler', 'deneme'], ['gorusmeler', 'Veli görüşmeleri', 'gorusme'], ['gruplar', 'Gruplarım', 'grup']],
-  idare: [['genel', 'Genel bakış', 'genel'], ['onay', 'Ödev onayı', 'onay', () => V.odevler.length], ['ogrenciler', 'Öğrenciler', 'ogrenci'], ['kapi', 'Kapı girişi', 'kapi'], ['denemeler', 'Denemeler', 'deneme'], ['kullanicilar', 'Hocalar ve girişler', 'hoca'], ['gruplar', 'Gruplar', 'grup'], ['paketler', 'Özel ders paketleri', 'paket'], ['gorusmeler', 'Görüşmeler', 'gorusme'], ['duyurular', 'Duyurular', 'duyuru'], ['ayarlar', 'Kurum ayarları', 'ayar']],
+  idare: [['genel', 'Genel bakış', 'genel'], ['onay', 'Ödev onayı', 'onay', () => V.odevler.length], ['ogrenciler', 'Öğrenciler', 'ogrenci'], ['kapi', 'Kapı girişi', 'kapi'], ['ozet', 'Günlük özet', 'ozet', () => ozetGrupla(V.ozet.satir).filter(r => !r.m).length], ['denemeler', 'Denemeler', 'deneme'], ['kullanicilar', 'Hocalar ve girişler', 'hoca'], ['gruplar', 'Gruplar', 'grup'], ['paketler', 'Özel ders paketleri', 'paket'], ['gorusmeler', 'Görüşmeler', 'gorusme'], ['duyurular', 'Duyurular', 'duyuru'], ['ayarlar', 'Kurum ayarları', 'ayar']],
   rehberlik: [['genel', 'Takip listesi', 'genel'], ['gorusmeler', 'Görüşmeler', 'gorusme'], ['denemeler', 'Denemeler', 'deneme']],
 };
 const EKRAN = {};
@@ -363,23 +365,73 @@ const odevKimin = o => { if (o.grupId !== BB) return o.grup; const l = Object.ke
 const haftaBasi = () => ekle(V.bugun, 1 - gunNo(V.bugun));
 
 /* ================================================================== hoca: bugün */
-EKRAN['hoca.genel'] = () => {
-  const l = dersleri(V.bugun), eski = eksikler().filter(d => d.tarih < V.bugun), kb = kontrolBekleyen(), bb = V.birebirler.filter(b => b.durum === 'Planlandı' && b.tarih <= ekle(V.bugun, 2)).sort((a, b) => (a.tarih + a.saat).localeCompare(b.tarih + b.saat));
-  const ad = V.ben.ad.split(' ')[0];
-  if (!V.gruplar.length) return `${duyuruKutusu()}${baslik('Hoş geldin ' + ad, 'Başlamak için bir grup kur: öğrencilerini seç, haftalık ders saatini ekle. Gerisi kendiliğinden gelir.')}${kart('', bos('Henüz grubun yok', 'Yoklama ve ödev gruplar üzerinden girilir.', '<button class="ana" data-is="grupYeni">İlk grubumu kur</button>'))}`;
-  const os = odevsiz(), n = siradaki(), diger = l.filter(d => !n || d.saat !== n.saat || d.grupId !== n.grupId);
-  const isler = [...eski.slice(0, 4).map(d => [`<b>${e(d.grup)}</b><small>${e(kisa(d.tarih))} ${d.saat} yoklaması girilmedi</small>`, `<button data-is="dersAc" data-g="${e(d.grupId)}" data-t="${d.tarih}" data-s="${d.saat}">Yoklama al</button>`]),
-    ...kb.slice(0, 4).map(o => [`<b>${e(o.baslik)}</b><small>${e(odevKimin(o))}, ${e(odevDurumu(o)[1].toLocaleLowerCase('tr'))}</small>`, `<button data-is="odevAc" data-id="${e(o.id)}">Kontrol et</button>`]),
+/* Ana ekranda yalnızca sıradaki ders ve kısayollar durur; bekleyen işler ile günün özeti alt sekmelerdedir */
+const KISAYOL = [['odevYeni', 'odev', 'Ödev ver'], ['odevGecmis', 'gecmis', 'Geçmiş ödev gir'], ['bbYeni', 'birebir', 'Birebir ekle'], ['sekme', 'ogrenci', 'Öğrencilerim', 'data-s="ogrenciler"'], ['haftalikAc', 'gorusme', 'Haftalık veli özeti'], ['sekme', 'deneme', 'Denemeler', 'data-s="denemeler"']];
+const sayac = n => (n ? ` <i class="say">${n}</i>` : '');
+const bekleyenler = () => {
+  const os = odevsiz(), eski = eksikler().filter(d => d.tarih < V.bugun), bb = V.birebirler.filter(b => b.durum === 'Planlandı' && b.tarih <= ekle(V.bugun, 2)).sort((a, b) => (a.tarih + a.saat).localeCompare(b.tarih + b.saat));
+  return [...eski.map(d => [`<b>${e(d.grup)}</b><small>${e(kisa(d.tarih))} ${d.saat} yoklaması girilmedi</small>`, `<button data-is="dersAc" data-g="${e(d.grupId)}" data-t="${d.tarih}" data-s="${d.saat}">Yoklama al</button>`]),
+    ...kontrolBekleyen().map(o => [`<b>${e(o.baslik)}</b><small>${e(odevKimin(o))}, ${e(odevDurumu(o)[1].toLocaleLowerCase('tr'))}</small>`, `<button data-is="odevAc" data-id="${e(o.id)}">Kontrol et</button>`]),
     ...(os.length ? [[`<b>${os.length} dersin ödevi girilmemiş</b><small>${e([...new Set(os.map(d => d.grup))].slice(0, 2).join(', '))}${new Set(os.map(d => d.grup)).size > 2 ? ' ve diğerleri' : ''}</small>`, '<button data-is="odevsizAc">Bak</button>']] : []),
     ...bb.map(b => [`<b>${e(ogr(b.ogrenci).ad)}</b><small>Birebir, ${b.tarih === V.bugun ? 'bugün' : e(kisa(b.tarih))} ${b.saat}${b.konu ? ', ' + e(b.konu) : ''}</small>`, b.tarih <= V.bugun ? `<button data-is="bbSonuc" data-id="${e(b.id)}" data-d="Yapıldı">Yapıldı</button>` : `<button class="yalin" data-is="bbDuzenle" data-id="${e(b.id)}">Düzenle</button>`])];
-  const takip = benimOgr().map(id => [id, nedenler(ozetle(id))]).filter(x => x[1].length).sort((a, b) => b[1].length - a[1].length).slice(0, 5), sg = sonrakiGun();
+};
+EKRAN['hoca.genel'] = () => {
+  const l = dersleri(V.bugun);
+  const ad = V.ben.ad.split(' ')[0];
+  if (!V.gruplar.length) return `${duyuruKutusu()}${baslik('Hoş geldin ' + ad, 'Başlamak için bir grup kur: öğrencilerini seç, haftalık ders saatini ekle. Gerisi kendiliğinden gelir.')}${kart('', bos('Henüz grubun yok', 'Yoklama ve ödev gruplar üzerinden girilir.', '<button class="ana" data-is="grupYeni">İlk grubumu kur</button>'))}`;
+  const n = siradaki(), diger = l.filter(d => !n || d.saat !== n.saat || d.grupId !== n.grupId), isler = bekleyenler(), oz = ozetGrupla(ozetHam()).filter(r => !r.m).length, sg = sonrakiGun();
   const kahraman = n ? `<div><div class="sa">${n.saat}</div><h1>${e(n.grup)}</h1><small>${grupOgr(n).length} öğrenci<span id="kalan" data-s="${n.saat}">${fark(n.saat) ? ', ' + fark(n.saat) : ''}</span></small></div><div><button class="ana" data-is="dersAc" data-g="${e(n.grupId)}" data-t="${n.tarih}" data-s="${n.saat}">Yoklama al</button></div>`
     : `<div><h1 style="font-size:36px;font-weight:800;margin:10px 0 6px">${l.length ? 'Bugünün yoklamaları tamam' : 'Bugün dersin yok, ' + e(ad)}</h1><small>${sg ? 'Sıradaki ders ' + e(uzun(sg.tarih)) + ' ' + sg.saat + ', ' + e(sg.grup) + '.' : 'Ders saatlerini Gruplarım bölümünden ekleyebilirsin.'}</small></div><div><button class="ana" data-is="dersEkle">Programda olmayan ders ekle</button></div>`;
   return `<section class="kahraman">${kahraman}</section>${duyuruKutusu()}
   ${diger.length ? `<div class="gunun">${diger.map(d => `<button data-is="dersAc" data-g="${e(d.grupId)}" data-t="${d.tarih}" data-s="${d.saat}" style="${RENK(ogr(grupOgr(d)[0]).sinif)}"><b>${d.saat}</b><small>${e(d.grup)}</small>${d.kayit ? `<small class="im m">${say(d.kayit.durumlar, /^[GK]/)} / ${Object.keys(d.kayit.durumlar).length} geldi</small>` : ''}</button>`).join('')}</div>` : ''}
-  <div class="hizli"><button data-is="odevYeni">${IKON.odev}Ödev ver</button><button data-is="odevGecmis">${IKON.gecmis}Geçmiş ödev</button><button data-is="bbYeni">${IKON.birebir}Birebir</button><button data-is="haftalikAc">${IKON.gorusme}Veli özeti</button></div>
-  <div class="iki esit acik">${kart('Seni bekleyenler', isler.length ? `<ul class="satirlar">${isler.map(i => `<li class="satir dar"><span>${i[0]}</span>${i[1]}</li>`).join('')}</ul>` : bos('Hepsi tamam', 'Bekleyen yoklama, ödev ya da birebir yok.'))}
-  ${kart('Dikkat gerektirenler', takip.length ? `<ul class="satirlar">${takip.map(t => { const o = ogr(t[0]); return `<li><button class="satir" data-is="dosya" data-id="${e(o.id)}">${daire(o)}<span><b>${e(o.ad)} <small>${e(sube(o))}</small></b><small>${e(t[1].join(', '))}</small></span></button></li>`; }).join('')}</ul>` : bos('', 'Son 30 günde öne çıkan bir eksik yok.'))}</div>`;
+  <div class="uclu">${bolum('gunAlt', [['kisa', 'Kısayollar'], ['bekleyen', 'Bekleyen' + sayac(isler.length)], ['ozet', 'Özet' + sayac(oz)]], S.gunAlt)}</div>
+  ${S.gunAlt === 'bekleyen' ? kart('', isler.length ? `<ul class="satirlar">${isler.map(i => `<li class="satir dar"><span>${i[0]}</span>${i[1]}</li>`).join('')}</ul>` : bos('Hepsi tamam', 'Bekleyen yoklama, ödev ya da birebir yok.'))
+    : S.gunAlt === 'ozet' ? kart(ozetAdi(), `<div id="ozetAlan">${ozetListe()}</div>`)
+    : `<div class="hizli">${KISAYOL.map(k => `<button data-is="${k[0]}" ${k[3] || ''}>${IKON[k[1]]}${k[2]}</button>`).join('')}</div>`}`;
+};
+
+/* ================================================================== günlük özet (hocaya kısa, idareye ayrıntılı) */
+/* Tek tek olaylar: c Y derse gelmedi, S ödevini yapmadı; m veliye ulaştırıldı. İdareninki sunucudan hazır gelir. */
+const ozetBas = () => ekle(V.bugun, -7);
+const ozetHam = () => {
+  if (V.rol === 'idare') return V.ozet.satir;
+  const l = [], al = (c, k, o, t, s, a) => l.push({ c, id: k.id, o, t, s, a, h: V.ben.ad, d: V.ben.ders, g: k.grup, m: k.mesajlar.includes(c + ':' + o) });
+  V.dersler.forEach(d => { if (d.tarih >= ozetBas() && d.tarih < V.bugun) Object.keys(d.durumlar).forEach(o => { if (d.durumlar[o][0] === 'Y') al('Y', d, o, d.tarih, d.saat, d.konu); }); });
+  V.odevler.forEach(x => { if (x.kontrol && x.kontrol >= ozetBas() && x.kontrol < V.bugun) Object.keys(x.durumlar).forEach(o => { if (x.durumlar[o] === 'N') al('S', x, o, x.kontrol, '', x.baslik); }); });
+  return l;
+};
+/* Kayıt olan son gün: dün, dün ders yoksa ondan önceki ders günü */
+const ozetGunu = () => (V.rol === 'idare' ? V.ozet.gun : [...V.dersler.map(d => d.tarih), ...V.odevler.map(o => o.kontrol)].filter(t => t && t >= ozetBas() && t < V.bugun).sort().pop() || '');
+const ozetAdi = () => { const g = ozetGunu(); return !g || g === ekle(V.bugun, -1) ? 'Dünün özeti' : uzun(g) + ' özeti'; };
+/* Aynı öğrencinin aynı günkü eksikleri tek satır, tek mesaj olur */
+const ozetGrupla = l => { const m = new Map(); l.forEach(x => { const a = x.o + '|' + x.t + '|' + x.h; if (!m.has(a)) m.set(a, { a, o: x.o, t: x.t, h: x.h, d: x.d, g: x.g, isler: [], m: true }); const r = m.get(a); r.isler.push(x); if (!x.m) r.m = false; }); return [...m.values()].sort((a, b) => a.m - b.m || b.t.localeCompare(a.t) || ogr(a.o).ad.localeCompare(ogr(b.o).ad, 'tr')); };
+const ustuste = id => { const i = V.odevler.map(o => [o.teslim, o.durumlar[id]]).filter(x => /^[YKN]$/.test(x[1] || '')).sort((a, b) => b[0].localeCompare(a[0])), n = i.findIndex(x => x[1] !== 'N'); return n < 0 ? i.length : n; };
+const haberYazi = r => r.isler.map(x => (x.c === 'Y' ? 'Derse gelmedi.' : `“${x.a}” ödevini yapmadı.`)).join(' ');
+const haberMesaji = r => `Sayın Velimiz, ${ogr(r.o).ad} ` + r.isler.map(x => (x.c === 'Y' ? `${uzun(x.t)} günü saat ${x.s} ${x.d} dersine katılmadı.` : `“${x.a}” adlı ${x.d} ödevini yapmadı.`)).join(' ') + (V.rol === 'hoca' ? imza() : '\n' + (V.kurum || KURUM));
+const haberSatiri = (r, tarihli) => {
+  const o = ogr(r.o), n = V.rol === 'hoca' && r.isler.some(x => x.c === 'S') ? ustuste(r.o) : 0;
+  return `<li class="haber"><button class="yalin ad" data-is="ozDosya" data-id="${e(o.id)}">${e(o.ad)} <small>${e(sube(o))}</small></button><p>${tarihli ? e(gunAy(r.t)) + '. ' : ''}${e(haberYazi(r))}${n >= 3 ? ` <b class="im k">Üst üste ${n}. kez.</b>` : ''}</p>
+  ${r.m ? `<div class="arac"><span class="im m">Veliye ulaştırıldı</span><button class="yalin" data-is="ozGeri" data-a="${e(r.a)}">Geri al</button></div>` : `<div class="arac"><span class="soru">Veliye ulaştırıldı mı?</span><button data-is="ozTamam" data-a="${e(r.a)}">Ulaştırıldı</button>${waDugme(o.tel, haberMesaji(r), 'Veliye yaz', 'wa', 'ozYaz', `data-a="${e(r.a)}"`)}</div>`}</li>`;
+};
+const siradakiVeli = l => { const b = l.filter(r => !r.m && telefon(ogr(r.o).tel)); return b.length > 1 ? waDugme(ogr(b[0].o).tel, haberMesaji(b[0]), `Sıradaki veli: ${e(ogr(b[0].o).ad)} <small style="color:inherit">(${b.length} kaldı)</small>`, 'wa genis', 'ozYaz', `data-a="${e(b[0].a)}"`) : ''; };
+const ozetListe = () => {
+  const g = ozetGunu(), l = ozetGrupla(ozetHam()), dun = l.filter(r => r.t === g), eski = l.filter(r => r.t < g && !r.m);
+  if (!dun.length && !eski.length) return bos('Eksik yok', g ? 'Herkes derse geldi, ödevler tamam.' : 'Son günlerde kayıt yok.');
+  return `${siradakiVeli([...dun, ...eski])}${dun.length ? `<ul>${dun.map(r => haberSatiri(r)).join('')}</ul>` : bos('', 'O gün eksik yok.')}${eski.length ? `<h3 class="ara">Önceki günlerden kalan</h3><ul>${eski.map(r => haberSatiri(r, 1)).join('')}</ul>` : ''}`;
+};
+const ozetCiz = () => { const p = sec('#pencere #ozetAlan'); if (p) p.innerHTML = ozetListe(); tazele(); };
+const ozetIsle = async (a, geri) => {
+  const r = ozetGrupla(ozetHam()).find(x => x.a === a); if (!r) return;
+  const yaz = g => { r.isler.forEach(x => { if (V.rol === 'idare') { x.m = !g; return; } const k = (x.c === 'Y' ? V.dersler : V.odevler).find(y => y.id === x.id), kod = x.c + ':' + r.o; if (k) k.mesajlar = k.mesajlar.filter(m => m !== kod).concat(g ? [] : [kod]); }); ozetCiz(); };
+  yaz(geri); if (!await islem('ozetIsaretle', { liste: r.isler.map(x => ({ id: x.id, ogrenci: r.o, cesit: x.c })), geriAl: !!geri })) yaz(!geri);
+};
+const ozetAc = () => ac(`<div><h2>${e(ozetAdi())}</h2><div id="ozetAlan">${ozetListe()}</div><button data-is="kapa">Kapat</button></div>`, () => { if (V) tazele(); });
+/* Günde bir kez, uygulama o gün ilk açıldığında kendiliğinden gelir */
+const ozetSor = () => {
+  if (!V || V.rol === 'rehberlik' || !sec('#pencere').hidden || kirli() || S.sekme !== 'genel') return;
+  const a = 'ozet_' + V.ben.id; if (S[a] === V.bugun || sakli(a) === V.bugun) return;
+  if (!(V.rol === 'idare' ? V.ozet.satir.length + V.ozet.ustuste.length + V.ozet.girilmeyen.length : ozetGrupla(ozetHam()).filter(r => !r.m).length)) return;
+  S[a] = V.bugun; sakli(a, V.bugun); if (V.rol === 'idare') git('ozet'); else ozetAc();
 };
 
 /* ================================================================== hoca: yoklama */
@@ -430,10 +482,17 @@ const dersOdevi = () => {
   if (d.kayit.odevYok) return '<div class="sonra"><div class="bas" style="margin:0"><b>Bu derste ödev verilmedi.</b><button class="yalin" data-is="odevYok" data-id="' + e(d.kayit.id) + '" data-g="1">Geri al</button></div></div>';
   return `<div class="sonra"><b>Bu derste ödev verdin mi?</b><div class="arac"><button class="ana" data-is="dersOdevVer">Ödevi gir</button><button data-is="odevYok" data-id="${e(d.kayit.id)}">Ödev yoktu</button></div></div>`;
 };
+/* Yoklamanın üstünde: geçen ders ne işlendi, ödevi kim yapmadı */
+const gecenDers = d => {
+  const k = V.dersler.filter(x => x.grupId === d.grupId && x.tarih + x.saat < d.tarih + d.saat).sort((a, b) => (a.tarih + a.saat).localeCompare(b.tarih + b.saat)).pop(); if (!k) return '';
+  const l = V.odevler.filter(x => x.grupId === d.grupId && x.verilis < d.tarih && x.verilis >= ekle(d.tarih, -14)).sort((a, b) => a.verilis.localeCompare(b.verilis)), o = l.filter(x => x.verilis === k.tarih).pop() || l.pop(), y = o ? sirala(Object.keys(o.durumlar).filter(i => o.durumlar[i] === 'N')) : [];
+  const sonuc = !o ? '' : !say(o.durumlar, /[^-]/) ? (o.teslim <= V.bugun ? 'Kontrol edilmedi.' : 'Son teslim ' + gunAy(o.teslim) + '.') : y.length ? y.length + ' kişi yapmadı: ' + y.slice(0, 3).map(i => ogr(i).ad.split(' ')[0]).join(', ') + (y.length > 3 ? ' ve diğerleri.' : '.') : 'Yapmayan yok.';
+  return `<div class="gecen"><p>Geçen ders, ${e(gunAy(k.tarih))}: <b>${e(k.konu || 'konu yazılmadı')}</b></p>${o ? `<p>Ödev: ${e(o.baslik)}. ${e(sonuc)}</p><button class="yalin" data-is="odevAc" data-id="${e(o.id)}">${!say(o.durumlar, /[^-]/) && o.teslim <= V.bugun ? 'Ödevi kontrol et' : 'Ödevi aç'}</button>` : ''}</div>`;
+};
 const dersAyrinti = () => {
   const d = S.ders;
   return `<header>${geri}<h2>${e(d.grup)}</h2><p>${e(uzun(d.tarih))}, ${d.saat}</p></header>
-  ${d.tarih > V.bugun ? bos('', 'Bu dersin günü gelmedi. Yoklama ders günü açılır.') : `<div><label for="konu"><span>İşlenen konu</span><input id="konu" maxlength="200" autocomplete="off" value="${e(d.konu)}"></label><div class="konular tek" id="konular">${konuOnerileri()}</div></div>
+  ${d.tarih > V.bugun ? bos('', 'Bu dersin günü gelmedi. Yoklama ders günü açılır.') : `${gecenDers(d)}<div><label for="konu"><span>İşlenen konu</span><input id="konu" maxlength="200" autocomplete="off" value="${e(d.konu)}"></label><div class="konular tek" id="konular">${konuOnerileri()}</div></div>
   <div><div class="arac"><button class="ana" data-is="hepsi" data-d="G">Hepsi geldi</button><button class="yalin" data-is="hepsi" data-d="-">Temizle</button></div>
   <ul class="satirlar" style="margin-top:12px">${sirala(Object.keys(d.durumlar)).map(id => { const o = ogr(id), x = d.durumlar[id]; return `<li class="ogr"><b>${e(o.ad)} <small>${e(sube(o))}</small></b><div class="isaret" role="group" aria-label="${e(o.ad)}">
   ${[['G', 'Geldi', 'r1'], ['K', 'Geç', 'r2'], ['Y', 'Gelmedi', 'r3']].map(b => `<button class="${b[2]}" data-is="durum" data-o="${e(id)}" data-d="${b[0]}" aria-pressed="${x[0] === b[0]}">${b[1]}</button>`).join('')}
@@ -534,22 +593,44 @@ const odevOzeti = () => { const d = S.odev.durumlar, b = say(d, /^-/); return b 
 const odevGrubu = f => [...new Set([...(f.hedef.length === 1 ? hedefOgr(f.hedef[0]) : []), ...f.ilk])];
 /* Teslim günü geçmişse kimin yaptığı aynı ekranda işaretlenir */
 const sonucluMu = f => !f.id && f.hedef.length === 1 && f.teslim < V.bugun;
-const odevYeniForm = x => ({ hedef: [], baslik: '', aciklama: '', verilis: V.bugun, teslim: ekle(V.bugun, 7), ogr: [], ilk: [], durumlar: {}, acik: false, kirli: false, ...x });
+const odevYeniForm = x => ({ hedef: [], konu: '', soru: '', kitap: '', kitapYeni: false, s1: '', s2: '', aciklama: '', verilis: V.bugun, teslim: ekle(V.bugun, 7), ogr: [], ilk: [], durumlar: {}, acik: false, kirli: false, ...x });
 /* Hedef değişince öğrenci listesi ve önerilen tarihler yenilenir */
 const hedefKur = f => {
   const tek = f.hedef.length === 1 ? f.hedef[0] : ''; f.ogr = tek && tek !== BB ? hedefOgr(tek).slice() : tek === BB && bbOgr().length === 1 ? bbOgr() : []; f.acik = tek === BB; f.durumlar = {};
   if (f.gecmis && tek && !f.tarihElle) { const v = tek === BB ? ekle(V.bugun, -7) : oncekiDers(tek, V.bugun); f.verilis = v && v >= odevSiniri() ? v : ekle(V.bugun, -7); const t = tek === BB ? '' : sonrakiDers(tek, f.verilis); f.teslim = t && t < V.bugun ? t : ekle(V.bugun, -1); if (f.teslim < f.verilis) f.teslim = f.verilis; } else if (!f.gecmis && tek && tek !== BB && !f.tarihElle) f.teslim = sonrakiDers(tek, f.verilis) || ekle(f.verilis, 7);
 };
 const cip = (is, l, secili) => `<div class="cip">${l.filter((x, i) => x[0] && l.findIndex(z => z[0] === x[0]) === i).map(x => `<button type="button" data-is="${is}" data-t="${x[0]}" aria-pressed="${x[0] === secili}">${e(x[1])}</button>`).join('')}</div>`;
+/* Kayıttan forma: konu, soru sayısı, kitap ve sayfa ayrı alanlardır, ödevin adı bunlardan oluşur */
+const odevAlani = o => { const s = String(o.sayfa || '').split('-'); return { konu: o.konu || (o.kitap ? '' : o.baslik), soru: o.soru || '', kitap: o.kitap || '', s1: s[0] || '', s2: s[1] || '' }; };
+const odevSayfa = f => (f.kitap.trim() && f.s1 ? f.s1 + (f.s2 && f.s2 !== f.s1 ? '-' + f.s2 : '') : '');
+const odevAdi = f => { const k = f.kitap.trim(), s = odevSayfa(f); return [f.konu.trim(), k && k + (s ? ' s. ' + s : ''), f.soru === ISLENEN ? 'işlediğimiz yere kadar' : f.soru && f.soru + ' soru'].filter(Boolean).join(', '); };
+const SORU = ['10', '20', '30', '40', '50', '60'];
+const ofKitaplar = f => { const g = V.gruplar.filter(x => !f.hedef.length || f.hedef[0] === BB || f.hedef.includes(x.id)); return [...new Set([...(f.kitap && !f.kitapYeni ? [f.kitap] : []), ...g.flatMap(x => x.kitaplar || [])])].slice(0, 12); };
+const ofSiniflar = f => { const l = f.hedef.length ? [...f.hedef.flatMap(hedefOgr), ...f.ilk] : []; return l.length ? ['5', '6', '7', '8'].filter(s => l.some(o => ogr(o).sinif === s)) : siniflar(); };
+/* Dokununca açılan konu listesi: önce grubun son işledikleri, sonra ünite ünite bütün konular. Yazınca süzülür. */
+const ofKonuListe = () => {
+  const f = S.odevForm, a = sade(S.ofAra), sn = ofSiniflar(f), dg = k => `<button type="button" data-is="ofKonuSec" data-k="${e(k)}" aria-pressed="${k === f.konu}">${e(k)}</button>`;
+  const son = a ? [] : [...new Set(V.dersler.filter(d => d.konu && f.hedef.includes(d.grupId)).sort((x, y) => (y.tarih + y.saat).localeCompare(x.tarih + x.saat)).map(d => d.konu))].slice(0, 3);
+  return (son.length ? '<p>Son işlenenler</p>' + son.map(dg).join('') : '') + sn.map(s => {
+    const l = V.konular.filter(k => k.sinif === s && (!a || sade(k.konu + ' ' + k.unite).includes(a))); if (!l.length) return '';
+    return (sn.length > 1 ? `<p><b>${s}. sınıf</b></p>` : son.length && l[0].unite === l[0].konu ? '<p>Bütün konular</p>' : '') + [...new Set(l.map(k => k.ders || ''))].map(ders => { const dl = l.filter(k => (k.ders || '') === ders); return (ders ? `<p><b>${e(ders)}</b></p>` : '') + [...new Set(dl.map(k => k.unite))].map(u => { const k = dl.filter(x => x.unite === u); return (k.length === 1 && k[0].konu === u ? '' : `<p>${e(u)}</p>`) + k.map(x => dg(x.konu)).join(''); }).join(''); }).join('');
+  }).join('') || '<p>Listede yok, yazdığın gibi kaydedilir.</p>';
+};
+const ofKonuAcik = acik => { const l = sec('#ofKonular'); S.ofAcik = acik; if (!l) return; if (acik) { l.innerHTML = ofKonuListe(); l.scrollTop = 0; } l.hidden = !acik; sec('#ofKonu').setAttribute('aria-expanded', acik); if (acik && innerWidth < 900) sec('#ofKonuKap').scrollIntoView({ block: 'start' }); };
+const ofOnizle = () => { const a = odevAdi(S.odevForm), p = sec('#ofAdi'); if (p) p.innerHTML = a ? 'Ödev şöyle görünecek: <b>' + e(a) + '</b>' : ''; };
 const odevFormu = () => {
   const f = S.odevForm, tek = f.hedef.length === 1 ? f.hedef[0] : '', liste = odevGrubu(f), sonuclu = sonucluMu(f), grup = tek && tek !== BB, gecen = grup ? oncekiDers(tek, V.bugun) : '', gelecek = grup ? sonrakiDers(tek, f.verilis) : '', dun = ekle(V.bugun, -1);
-  const sonAdlar = f.id || f.baslik ? [] : [...new Set(V.odevler.slice().sort((a, b) => b.verilis.localeCompare(a.verilis)).map(o => o.baslik))].slice(0, 3), coklu = f.hedef.length > 1 ? f.hedef.reduce((a, h) => a + hedefOgr(h).length, 0) : 0;
+  const kitaplar = ofKitaplar(f), coklu = f.hedef.length > 1 ? f.hedef.reduce((a, h) => a + hedefOgr(h).length, 0) : 0;
   return `<header>${geri}<h2>${f.id ? 'Ödevi düzenle' : f.gecmis ? 'Geçmiş ödev gir' : 'Ödev ver'}</h2><p>${f.id ? e(odevKimin(V.odevler.find(o => o.id === f.id))) : f.gecmis ? 'Girmeyi unuttuğun ödev, en fazla 2 hafta geriye.' : 'Birden fazla grup seçebilirsin.'}</p></header><form class="form" id="odevForm">
   ${f.id ? '' : `<div><span class="et">Kime</span><div class="hedef">${V.gruplar.map(g => `<button type="button" data-is="ofHedef" data-h="${e(g.id)}" aria-pressed="${f.hedef.includes(g.id)}" style="${RENK(grupSinifi(g))}">${e(g.ad)}</button>`).join('')}${bbOgr().length ? `<button type="button" data-is="ofHedef" data-h="${BB}" aria-pressed="${tek === BB}">Birebir öğrencilerim</button>` : ''}</div>${coklu ? `<p style="margin-top:8px"><small>${f.hedef.length} grupta toplam ${coklu} öğrenci. Her grup için ayrı ödev açılır.</small></p>` : ''}</div>`}
-  <label for="ofBaslik"><span>Ödev</span><input id="ofBaslik" maxlength="160" autocomplete="off" value="${e(f.baslik)}" placeholder="Basınç testi, 40 soru"></label>${sonAdlar.length ? `<div class="cip" style="margin-top:-10px">${sonAdlar.map(a => `<button type="button" data-is="ofAd" data-k="${e(a)}">${e(a)}</button>`).join('')}</div>` : ''}
-  <label for="ofAciklama"><span>Açıklama (isteğe bağlı)</span><textarea id="ofAciklama" maxlength="500">${e(f.aciklama)}</textarea></label>
+  <div class="acilirKap" id="ofKonuKap"><label for="ofKonu"><span>Konu</span></label><div class="secyaz"><input id="ofKonu" maxlength="160" autocomplete="off" role="combobox" aria-expanded="${S.ofAcik}" aria-controls="ofKonular" value="${e(f.konu)}" placeholder="Listeden seç ya da yaz"><button type="button" data-is="ofKonuAc" aria-label="Konu listesi">${IKON.asagi}</button></div><div class="acilir" id="ofKonular" ${S.ofAcik ? '' : 'hidden'}>${S.ofAcik ? ofKonuListe() : ''}</div></div>
+  <div><label for="ofSoru"><span>Soru sayısı</span></label><div class="cip">${SORU.map(n => `<button type="button" data-is="ofSoru" data-n="${n}" aria-pressed="${f.soru === n}">${n}</button>`).join('')}<input id="ofSoru" type="text" inputmode="numeric" maxlength="3" autocomplete="off" placeholder="Yaz" value="${f.soru === ISLENEN || SORU.includes(f.soru) ? '' : e(f.soru)}"><button type="button" data-is="ofSoru" data-n="${ISLENEN}" aria-pressed="${f.soru === ISLENEN}">${ISLENEN}</button></div></div>
+  <div><span class="et">Kitap ve sayfa (isteğe bağlı)</span><div class="cip" style="margin-top:0">${kitaplar.map(k => `<button type="button" data-is="ofKitap" data-k="${e(k)}" aria-pressed="${!f.kitapYeni && f.kitap === k}">${e(k)}</button>`).join('')}<button type="button" data-is="ofKitapYeni" aria-pressed="${f.kitapYeni}">${kitaplar.length ? 'Başka kitap' : 'Kitap yaz'}</button></div>
+  ${f.kitapYeni ? `<input id="ofKitapAd" maxlength="60" autocomplete="off" style="margin-top:9px" value="${e(f.kitap)}" placeholder="Kitabın adı" aria-label="Kitabın adı">` : ''}${f.kitapYeni || f.kitap ? `<div class="sayfa"><label for="ofS1">Sayfa</label><input id="ofS1" type="text" inputmode="numeric" maxlength="4" autocomplete="off" value="${e(f.s1)}" aria-label="İlk sayfa"><span>ile</span><input id="ofS2" type="text" inputmode="numeric" maxlength="4" autocomplete="off" value="${e(f.s2)}" aria-label="Son sayfa"><span>arası</span></div>` : ''}</div>
+  <p id="ofAdi">${odevAdi(f) ? 'Ödev şöyle görünecek: <b>' + e(odevAdi(f)) + '</b>' : ''}</p>
   <div><label for="ofVerilis"><span>Ne zaman verildi</span><input type="date" id="ofVerilis" data-is-c="ofTarih" min="${f.id && f.verilis < odevSiniri() ? f.verilis : odevSiniri()}" max="${V.bugun}" value="${f.verilis}"></label>${cip('ofVer', [[V.bugun, 'Bugün'], [gecen >= odevSiniri() ? gecen : '', 'Geçen ders, ' + (gecen ? gunAy(gecen) : '')], [dun, 'Dün'], [ekle(V.bugun, -7), '1 hafta önce']], f.verilis)}</div>
   <div><label for="ofTeslim"><span>Son teslim</span><input type="date" id="ofTeslim" data-is-c="ofTarih" min="${f.verilis}" value="${f.teslim}"></label>${cip('ofTes', [[gelecek, 'Sonraki ders, ' + (gelecek ? gunAy(gelecek) : '')], ...(f.verilis < V.bugun ? [[dun >= f.verilis ? dun : '', 'Dün'], [V.bugun, 'Bugün']] : []), [ekle(V.bugun, 1), 'Yarın'], [ekle(f.verilis, 7), '1 hafta sonra']], f.teslim)}</div>
+  <label for="ofAciklama"><span>Açıklama (isteğe bağlı)</span><textarea id="ofAciklama" maxlength="500">${e(f.aciklama)}</textarea></label>
   ${liste.length ? `<div><div class="bas" style="margin-bottom:6px"><h3 id="ofSayi">${f.ogr.length} öğrenci</h3><div class="arac">${f.acik ? `<button type="button" class="yalin" data-is="ofHepsi">${f.ogr.length === liste.length ? 'Hiçbiri' : 'Hepsi'}</button>` : ''}<button type="button" class="yalin" data-is="ofListe">${f.acik ? 'Listeyi kapat' : 'Öğrencileri seç'}</button></div></div>${f.acik ? `<div class="sec">${sirala(liste).map(id => `<label><input type="checkbox" data-is-c="ofOgr" value="${e(id)}" ${f.ogr.includes(id) ? 'checked' : ''}><span>${e(ogr(id).ad)} <small>${e(sube(ogr(id)))}</small></span></label>`).join('')}</div>` : ''}</div>` : ''}
   ${sonuclu && f.ogr.length ? `<div><div class="bas" style="margin-bottom:2px"><h3>Kim yaptı?</h3><button type="button" data-is="ofYapti">Hepsi yaptı</button></div><p><small>Teslim günü geçtiği için sonucu da şimdi işaretleyebilirsin. Boş bırakırsan ödev kontrol bekleyenlere düşer.</small></p><ul class="satirlar">${sirala(f.ogr).map(id => `<li class="ogr"><b>${e(ogr(id).ad)} <small>${e(sube(ogr(id)))}</small></b><div class="isaret" role="group" aria-label="${e(ogr(id).ad)}">${ODEV_ISARET.map(b => `<button type="button" class="${b[2]}" data-is="ofDurum" data-o="${e(id)}" data-d="${b[0]}" aria-pressed="${f.durumlar[id] === b[0]}">${b[1]}</button>`).join('')}</div></li>`).join('')}</ul></div>` : ''}
   <div class="kaydet"><button type="button" data-is="vazgec">Vazgeç</button><button class="ana">${f.id ? 'Değişikliği kaydet' : sonuclu ? 'Ödevi kaydet' : f.hedef.length > 1 ? f.hedef.length + ' gruba ver' : 'Ödevi ver'}</button></div></form>`;
@@ -665,6 +746,7 @@ const grupFormu = () => {
   <label for="gfAd"><span>Grubun adı</span><input id="gfAd" maxlength="60" autocomplete="off" value="${e(g.ad)}" placeholder="8. sınıf Fen LGS"></label>
   <div><h3 style="margin-bottom:8px">Haftalık ders saatleri</h3>${g.saatler.map((s, i) => `<div class="saatsat"><select id="gfGun${i}" data-is-c="gfGun" data-i="${i}" aria-label="Gün">${GUNU.map((x, n) => `<option value="${n + 1}" ${s.g === n + 1 ? 'selected' : ''}>${x}</option>`).join('')}</select><input type="time" id="gfSaat${i}" data-is-c="gfSaat" data-i="${i}" value="${s.s}" aria-label="Saat"><button type="button" class="yalin sil" data-is="saatSil" data-i="${i}">Kaldır</button></div>`).join('')}${cakisma()}<button type="button" data-is="saatEkle">Saat ekle</button></div>
   <div><h3 id="gfSayi" style="margin-bottom:8px">${g.ogr.length} öğrenci seçili</h3><div class="yan" style="margin-bottom:8px"><input type="search" id="gfAra" aria-label="Öğrenci ara" placeholder="Öğrenci ara" value="${e(g.ara)}"><select id="gfSinif" data-is-c="gfSinif" aria-label="Sınıfa göre süz"><option value="">Bütün sınıflar</option>${[...new Set(V.ogrenciler.filter(o => o.secilir).map(sube))].sort().map(s => `<option ${s === g.sinif ? 'selected' : ''}>${e(s)}</option>`).join('')}</select></div><div id="gfHepsi">${gfDugme()}</div><div class="sec" id="gfListe">${grupOgrencileri()}</div></div>
+  <div><h3 style="margin-bottom:4px">Kitaplar</h3><p style="margin-bottom:10px"><small>Bu gruba ödev verirken hazır gelir. Ödevde ilk kez yazdığın kitap da buraya eklenir.</small></p>${g.kitaplar.length ? `<ul class="satirlar">${g.kitaplar.map((k, i) => `<li class="satir dar" style="padding:4px 0"><span>${e(k)}</span><button type="button" class="yalin sil" data-is="gfKitapSil" data-i="${i}">Kaldır</button></li>`).join('')}</ul>` : ''}<div class="secyaz" style="margin-top:8px"><input id="gfKitap" maxlength="60" autocomplete="off" placeholder="Kitabın adı" aria-label="Kitabın adı"><button type="button" data-is="gfKitapEkle">Ekle</button></div></div>
   <div class="kaydet"><button type="button" data-is="vazgec">Vazgeç</button><button class="ana">Kaydet</button></div>
   ${g.id && (idare || !kayit.idareden) ? '<button type="button" class="yalin sil" data-is="grupSil" style="justify-self:start">Grubu sil</button>' : g.id ? '<p><small>Bu grubu idare açtı. Öğrenci ve saat değiştirebilirsin, grubu yalnızca idare silebilir.</small></p>' : ''}</form>`;
 };
@@ -676,12 +758,12 @@ const grupOgrencileri = () => {
   const g = S.grup, l = grupSuz();
   return l.map(o => `<label><input type="checkbox" data-is-c="gfOgr" value="${e(o.id)}" ${g.ogr.includes(o.id) ? 'checked' : ''}><span>${e(o.ad)} <small>${e(sube(o))}</small></span></label>`).join('') || bos('', 'Uyan öğrenci yok.');
 };
-const grupAc = g => { kapat(); S.grup = g ? { id: g.id, hocaId: g.hocaId, ad: g.ad, ogr: g.ogrenciler.slice(), ilk: g.ogrenciler, saatler: g.saatler.map(s => ({ ...s })) } : { hocaId: '', ad: '', ogr: [], ilk: [], saatler: [{ g: 1, s: '16:40' }] }; Object.assign(S.grup, { ara: '', sinif: '', kirli: false }); };
+const grupAc = g => { kapat(); S.grup = g ? { id: g.id, hocaId: g.hocaId, ad: g.ad, ogr: g.ogrenciler.slice(), ilk: g.ogrenciler, saatler: g.saatler.map(s => ({ ...s })), kitaplar: (g.kitaplar || []).slice() } : { hocaId: '', ad: '', ogr: [], ilk: [], saatler: [{ g: 1, s: '16:40' }], kitaplar: [] }; Object.assign(S.grup, { ara: '', sinif: '', kirli: false }); };
 
 /* Form içindeki yazılanları bellekteki taslağa alır (ekran yeniden çizilmeden önce) */
 const formOku = () => {
   const f = S.odevForm, g = S.grup, y = S.yukle;
-  if (f && sec('#ofBaslik')) Object.assign(f, { baslik: sec('#ofBaslik').value, aciklama: sec('#ofAciklama').value, verilis: sec('#ofVerilis').value || f.verilis, teslim: sec('#ofTeslim').value || f.teslim });
+  if (f && sec('#ofKonu')) Object.assign(f, { konu: sec('#ofKonu').value, aciklama: sec('#ofAciklama').value, verilis: sec('#ofVerilis').value || f.verilis, teslim: sec('#ofTeslim').value || f.teslim });
   if (g && sec('#gfAd')) { g.ad = sec('#gfAd').value; if (sec('#gfHoca')) g.hocaId = sec('#gfHoca').value; }
   if (y && sec('#yuAd')) yukleOku();
 };
@@ -811,7 +893,7 @@ EKRAN['idare.genel'] = () => {
   const kurulum = hoca && akt && grup ? '' : kart('Kurulum', `<ul class="satirlar">${adimlar.map((x, i) => `<li><button class="satir" data-is="sekme" data-s="${x[0]}"><span class="adim ${x[2] ? 'oldu' : ''}">${i + 1}</span><span><b>${x[1]}</b><small>${x[2] ? x[3] : x[4]}</small></span><span class="im ${x[2] ? 'm' : 'g'}">${x[2] ? 'Tamam' : 'Başla'}</span></button></li>`).join('')}</ul><p style="margin-top:10px"><small>Bitince “Hocalar ve girişler” bölümünden herkese kendi giriş bağlantısını gönder.</small></p>`);
   if (!akt) return `${duyuruKutusu()}${baslik('Hoş geldin', 'Üç adımda hazır. Yarıda bırakırsan kaldığın yerden devam edersin.')}${kurulum}${kart('Önce denemek ister misin?', '<p>Uydurma öğrenci, hoca ve derslerle doldurup her şeyi gez. İşin bitince Kurum ayarlarından tek dokunuşla sil.</p><button data-is="ornekEkle" style="margin-top:12px">Örnek verilerle doldur</button>')}`;
   const gir = l.length - eksik.length;
-  return `<section class="kahraman"><div>${l.length ? `<div class="sa">${gir} / ${l.length}</div><h1>${eksik.length ? 'yoklama girildi' : 'Bütün yoklamalar girildi'}</h1><small>${eksik.length ? 'Bekleyen: ' + e([...new Set(eksik.map(d => d.hoca))].slice(0, 3).join(', ')) + (new Set(eksik.map(d => d.hoca)).size > 3 ? ' ve diğerleri' : '') : 'Bugünkü derslerin hepsi tamam.'}</small>` : '<h1 style="font-size:36px;font-weight:800;margin:10px 0 6px">Bugün programda ders yok</h1><small>Ders saatlerini Gruplar bölümünden ekleyebilirsin.</small>'}</div><div>${V.odevler.length ? `<button class="ana" data-is="sekme" data-s="onay">${V.odevler.length} ödevi onayla</button>` : '<button class="ana" data-is="sekme" data-s="kapi">Kapı girişini aç</button>'}</div></section>${duyuruKutusu()}${kurulum}
+  return `<section class="kahraman"><div>${l.length ? `<div class="sa">${gir} / ${l.length}</div><h1>${eksik.length ? 'yoklama girildi' : 'Bütün yoklamalar girildi'}</h1><small>${eksik.length ? 'Bekleyen: ' + e([...new Set(eksik.map(d => d.hoca))].slice(0, 3).join(', ')) + (new Set(eksik.map(d => d.hoca)).size > 3 ? ' ve diğerleri' : '') : 'Bugünkü derslerin hepsi tamam.'}</small>` : '<h1 style="font-size:36px;font-weight:800;margin:10px 0 6px">Bugün programda ders yok</h1><small>Ders saatlerini Gruplar bölümünden ekleyebilirsin.</small>'}</div><div>${V.odevler.length ? `<button class="ana" data-is="sekme" data-s="onay">${V.odevler.length} ödevi onayla</button>` : '<button class="ana" data-is="sekme" data-s="kapi">Kapı girişini aç</button>'}</div></section>${duyuruKutusu()}${kurulum}${ozetKutusu()}
   ${ozetKart([['Öğrenci', akt, siniflar().map(s => s + ': ' + V.ogrenciler.filter(o => o.aktif && o.sinif === s).length).join(', ')], ['Kuruma giriş', V.girisler.length + ' / ' + akt, 'bugün'], ['Birebir, bu ay', bb.reduce((a, h) => a + h[1].n, 0), bb.reduce((a, h) => a + h[1].dk, 0) + ' dakika'], ['Onay bekleyen ödev', V.odevler.length, 'hocanın kontrolü bitti']])}
   <div class="iki esit acik">${kart('Bugünün dersleri', l.length ? `<ul class="satirlar">${l.map(d => `<li class="satir"><span class="saat">${d.saat}</span><span><b>${e(d.grup)}</b><small>${e(d.hoca)}${d.gelmeyen ? '. Gelmeyen: ' + e(d.gelmeyen) : ''}</small></span><span class="im ${d.girildi ? 'm' : 'k'}">${d.girildi ? d.gelen + ' / ' + d.toplam + ' geldi' : 'Girilmedi'}</span></li>`).join('')}</ul>` : bos('', 'Bugün için ders yok.'))}
   ${kart('Takip gerektiren ' + r.length + ' öğrenci', r.length ? `<ul class="satirlar">${r.slice(0, 7).map(x => riskSatiri(x)).join('')}</ul>${r.length > 7 ? '<button data-is="takipAc" style="width:100%;margin-top:10px">Hepsini göster</button>' : ''}` : bos('', 'Son 30 günde öne çıkan bir eksik yok.'))}
@@ -819,6 +901,24 @@ EKRAN['idare.genel'] = () => {
   ${kart('Bu ay yapılan birebirler', bb.length ? `<ul class="satirlar">${bb.map(h => `<li class="satir dar"><span>${e(h[0])}</span><span class="im g">${h[1].n} birebir, ${h[1].dk} dk</span></li>`).join('')}</ul>` : bos('', 'Bu ay kayıt yok.'))}</div>`;
 };
 const riskSatiri = x => `<li><button class="satir" data-is="dosya" data-id="${e(x.o.id)}">${daire(x.o)}<span><b>${e(x.o.ad)} <small>${e(sube(x.o))}</small></b><small>${e(buyuk(x.l.join(', ')))}</small></span></button></li>`;
+
+/* ================================================================== idare: günlük özet */
+const ozetKutusu = () => {
+  const z = V.ozet; if (!z.gun) return ''; const l = ozetGrupla(z.satir), b = l.filter(r => !r.m).length;
+  return `<button class="ozetKutu" data-is="sekme" data-s="ozet">${IKON.ozet}<span><b>${e(ozetAdi())}</b><small>${l.length ? l.length + ' öğrencide eksik var, ' + (b ? b + ' velinin haberi yok' : 'bütün velilere ulaşıldı') : 'Eksik yok'}${z.ustuste.length ? '. ' + z.ustuste.length + ' öğrenci üst üste ödev yapmıyor' : ''}</small></span></button>`;
+};
+EKRAN['idare.ozet'] = () => {
+  const z = V.ozet, hepsi = ozetGrupla(z.satir), bek = hepsi.filter(r => !r.m), l = S.ozetSuz === 'hepsi' ? hepsi : S.ozetSuz === 'tamam' ? hepsi.filter(r => r.m) : bek, kisi = c => new Set(z.satir.filter(x => x.c === c).map(x => x.o)).size, eski = Object.entries(z.eski).sort((a, b) => b[1] - a[1]);
+  if (!z.gun) return baslik('Günlük özet') + kart('', bos('Henüz özet yok', 'Hocalar yoklama ve ödev girdikçe her günün özeti ertesi gün burada açılır.'));
+  return `${baslik(ozetAdi(), z.gun === ekle(V.bugun, -1) ? uzun(z.gun) : 'Dün kayıt yok, en son ders günü gösteriliyor.')}
+  ${ozetKart([['Derse gelmeyen', kisi('Y'), z.ders + ' dersin yoklaması girildi'], ['Ödevini yapmayan', kisi('S'), 'o gün kontrol edilen ödevler'], ['Velisine ulaşılan', hepsi.length - bek.length + ' / ' + hepsi.length, bek.length ? bek.length + ' veli bekliyor' : 'hepsi tamam'], ['Girilmeyen yoklama', z.girilmeyen.length, 'programda olan ders']])}
+  ${z.ustuste.length ? kart('Üst üste ödev yapmayanlar', `<ul class="satirlar">${z.ustuste.map(x => `<li><button class="satir" data-is="dosya" data-id="${e(x.o)}">${daire(ogr(x.o))}<span><b>${e(ogr(x.o).ad)} <small>${e(sube(ogr(x.o)))}</small></b><small>${e(x.d)}, ${e(x.h)}</small></span><span class="im k">Son ${x.n} ödev</span></button></li>`).join('')}</ul>`) : ''}
+  <section class="kart"><div class="bas"><h3>Veliye ulaştırıldı mı?</h3>${bolum('ozetSuz', [['bekleyen', 'Bekleyen' + sayac(bek.length)], ['tamam', 'Ulaşılan'], ['hepsi', 'Hepsi']], S.ozetSuz)}</div>
+  ${l.length ? [...new Set(l.map(r => r.h))].sort((a, b) => a.localeCompare(b, 'tr')).map(h => { const hl = l.filter(r => r.h === h); return `<h3 class="ara">${e(h)} <small>${e(hl[0].d)}</small></h3><ul>${hl.slice(0, S.ozetHoca === h ? 999 : 6).map(r => haberSatiri(r)).join('')}</ul>${hl.length > 6 && S.ozetHoca !== h ? `<button data-is="ozHepsi" data-h="${e(h)}">${hl.length - 6} öğrenci daha</button>` : ''}`; }).join('') : bos('', S.ozetSuz === 'tamam' ? 'Henüz ulaşılan veli yok.' : hepsi.length ? 'Bekleyen veli kalmadı.' : 'O gün eksik yok.')}</section>
+  <div class="iki esit acik">${z.girilmeyen.length ? kart('Girilmeyen yoklamalar', `<ul class="satirlar">${z.girilmeyen.map(x => `<li class="satir"><span class="saat">${x.s}</span><span><b>${e(x.g)}</b><small>${e(x.h)}</small></span></li>`).join('')}</ul>`) : ''}
+  ${z.diger.length ? kart('Geç kalan, kitabı ya da ödevi eksik', `<ul class="satirlar">${z.diger.map(x => `<li class="satir dar"><span><b>${e(ogr(x.o).ad)} <small>${e(sube(ogr(x.o)))}</small></b><small>${e(buyuk(x.n))}. ${e(x.h)}, ${e(x.g)}</small></span></li>`).join('')}</ul>`) : ''}
+  ${eski.length ? kart('Önceki günlerden kalan', `<p><small>Son 7 günde velisine haber verilmemiş kayıtlar. Hocanın kendi özetinde de duruyor.</small></p><ul class="satirlar">${eski.map(x => `<li class="satir dar"><span>${e(x[0])}</span><span class="im k">${x[1]} kayıt</span></li>`).join('')}</ul>`) : ''}</div>`;
+};
 
 /* ================================================================== idare: ödev onayı */
 EKRAN['idare.onay'] = () => {
@@ -949,7 +1049,7 @@ const IS = {
   waAc: (d, b, o) => { if (d.ornek) { o.preventDefault(); ornekMesaj(d.metin); } },
   kopyala: d => kopyala(d.metin), yazdir: () => print(),
 
-  sekme: async d => { if (!await birak()) return; S.sinif = ''; if (d.s === 'yoklama') { S.alt = 'gunluk'; S.gun = V.bugun; } git(d.s); },
+  sekme: async d => { if (!await birak()) return; S.sinif = ''; S.gunAlt = 'kisa'; if (d.s === 'yoklama') { S.alt = 'gunluk'; S.gun = V.bugun; } git(d.s); },
   sinif: async d => { if (!await birak()) return; const y = S.yukle; kapat(); S.yukle = y; S.sinif = d.s; tazele(); },
   bolum: async d => { if (d.a === 'dosyaTur') { S.dosyaTur = d.d; S.dosyaSay = 25; tazele(); return; } if (!await birak()) return; const ds = S.dosya, a = S.ara; kapat(); S.dosya = ds; S.ara = d.a === 'bbGor' || d.a === 'donem' || d.a === 'takip' ? a : ''; S[d.a] = d.d; tazele(); },
   menu: () => { const c = sec('.cerceve'); c.classList.toggle('menuAcik'); if (c.classList.contains('menuAcik')) sec('.menu nav button').focus(); },
@@ -989,7 +1089,7 @@ const IS = {
   konu: d => { S.ders.konu = d.k; S.unite = ''; sec('#konu').value = d.k; sec('#konular').innerHTML = konuOnerileri(); kaydetDurumu(); },
   unite: d => { S.unite = d.u; if (sec('#bbKonular')) { if (!d.u) sec('#f_konu').value = ''; bbKonular(); return; } if (!d.u) { S.ders.konu = ''; sec('#konu').value = ''; kaydetDurumu(); } sec('#konular').innerHTML = konuOnerileri(); },
   odevYok: async d => { const r = await islem('odevYokIsaretle', { id: d.id, geriAl: !!d.g }); if (!r) return; const k = V.dersler.find(x => x.id === d.id); if (k) k.odevYok = !d.g; if (sec('#odevsizListe')) { odevsizCiz(); return; } if (S.ders && S.ders.kayit && S.ders.kayit.id === d.id) S.ders.kayit = k; tazele(); },
-  dersOdevVer: async () => { const d = S.ders, t = sonrakiDers(d.grupId, d.tarih); kapat(); S.once = ''; S.sekme = 'odevler'; S.odevForm = odevYeniForm({ hedef: [d.grupId], verilis: d.tarih, teslim: t || ekle(d.tarih, 7), ogr: hedefOgr(d.grupId).slice(), tarihElle: true, gecmis: d.tarih < V.bugun }); yukari(); },
+  dersOdevVer: async () => { const d = S.ders, t = sonrakiDers(d.grupId, d.tarih), konu = d.konu; kapat(); S.once = ''; S.sekme = 'odevler'; S.odevForm = odevYeniForm({ hedef: [d.grupId], konu, verilis: d.tarih, teslim: t || ekle(d.tarih, 7), ogr: hedefOgr(d.grupId).slice(), tarihElle: true, gecmis: d.tarih < V.bugun }); yukari(); },
   odevsizAc: () => { ac('<div><h2>Ödevi girilmemiş dersler</h2><p>Yoklamasını aldığın ama ödevini yazmadığın son 2 haftanın dersleri.</p><div id="odevsizListe"></div><button data-is="kapa">Kapat</button></div>'); odevsizCiz(); },
   odevsizGir: d => { const k = V.dersler.find(x => x.id === d.id); kapa(); dersAc(k.grupId, k.tarih, k.saat); IS.dersOdevVer(); },
   durum: (d, b) => {
@@ -1003,6 +1103,8 @@ const IS = {
   dersSil: async () => { const k = S.ders.kayit; if (!await pencere('Yoklama silinsin mi?', S.ders.grup + ', ' + uzun(S.ders.tarih) + ' ' + S.ders.saat, 'Yoklamayı sil', 'Vazgeç')) return; if (await islem('yoklamaSil', { id: k.id })) { V.dersler = V.dersler.filter(x => x.id !== k.id); kapat(); sakli(taslakAnahtar(), null); ciz(); bildir('Yoklama silindi.'); } },
   mesajTur: d => { S.mesaj = d.m; sec('#veliAlan').innerHTML = veliPaneli(); },
   yaz: (d, b, o) => { if (d.ornek) { o.preventDefault(); ornekMesaj(d.metin); } setTimeout(() => mesajYaz(d.o, true), 60); }, yazGeri: d => mesajYaz(d.o, false),
+  ozHepsi: d => { S.ozetHoca = d.h; tazele(); }, ozTamam: d => ozetIsle(d.a, false), ozGeri: d => ozetIsle(d.a, true), ozDosya: d => { kapa(); dosyaAc(d.id); },
+  ozYaz: (d, b, o) => { const pn = !!b.closest('#pencere'); if (d.ornek) { o.preventDefault(); ornekMesaj(d.metin).then(() => { if (pn) ozetAc(); }); } setTimeout(() => ozetIsle(d.a, false), 60); },
   haftalikAc: async () => { if (await birak()) { S.sinif = ''; git('haftalik'); } }, hYaz: (d, b, o) => { if (d.ornek) { o.preventDefault(); ornekMesaj(d.metin); } setTimeout(() => haftalikYaz(d.o, true), 60); }, hYazGeri: d => haftalikYaz(d.o, false),
 
   /* ödev */
@@ -1012,8 +1114,8 @@ const IS = {
     const f = S.odevForm = odevYeniForm({ gecmis: !!(d && d.gecmis) }); if (d && d.o) { f.hedef = [BB]; hedefKur(f); f.ogr = [d.o]; } else if (V.gruplar.length === 1 && !bbOgr().length) { f.hedef = [V.gruplar[0].id]; hedefKur(f); } else if (f.gecmis) { f.verilis = ekle(V.bugun, -7); f.teslim = ekle(V.bugun, -1); } yukari();
   },
   odevGecmis: () => IS.odevYeni({ gecmis: 1 }),
-  odevDuzenle: async () => { if (!await birak()) return; const o = S.odev.kayit, i = Object.keys(o.durumlar); kapat(); S.odevForm = odevYeniForm({ id: o.id, hedef: [o.grupId], baslik: o.baslik, aciklama: o.aciklama, verilis: o.verilis, teslim: o.teslim, ogr: i.slice(), ilk: i, tarihElle: true }); yukari(); },
-  odevKopya: async () => { if (!await birak()) return; const o = S.odev.kayit, g = o.grupId === BB || V.gruplar.some(x => x.id === o.grupId); kapat(); const f = S.odevForm = odevYeniForm({ hedef: g ? [o.grupId] : [], baslik: o.baslik, aciklama: o.aciklama }); if (g) hedefKur(f); if (o.grupId === BB) f.ogr = Object.keys(o.durumlar).filter(x => bbOgr().includes(x)); f.kirli = true; yukari(); },
+  odevDuzenle: async () => { if (!await birak()) return; const o = S.odev.kayit, i = Object.keys(o.durumlar); kapat(); S.odevForm = odevYeniForm({ id: o.id, hedef: [o.grupId], ...odevAlani(o), aciklama: o.aciklama, verilis: o.verilis, teslim: o.teslim, ogr: i.slice(), ilk: i, tarihElle: true }); yukari(); },
+  odevKopya: async () => { if (!await birak()) return; const o = S.odev.kayit, g = o.grupId === BB || V.gruplar.some(x => x.id === o.grupId); kapat(); const f = S.odevForm = odevYeniForm({ hedef: g ? [o.grupId] : [], ...odevAlani(o), aciklama: o.aciklama }); if (g) hedefKur(f); if (o.grupId === BB) f.ogr = Object.keys(o.durumlar).filter(x => bbOgr().includes(x)); f.kirli = true; yukari(); },
   odevSil: async () => { const o = S.odev.kayit; if (!await pencere('Ödev silinsin mi?', o.baslik + ', ' + o.grup, 'Ödevi sil', 'Vazgeç')) return; if (await islem('odevSil', { id: o.id })) { V.odevler = V.odevler.filter(x => x.id !== o.id); kapat(); sakli(taslakAnahtar(), null); ciz(); bildir('Ödev silindi.', async () => { if (await islem('odevSil', { id: o.id, geriAl: true })) { V.odevler.push(o); tazele(); } }); } },
   odevDurum: (d, b) => { const x = S.odev.durumlar; x[d.o] = x[d.o] === d.d ? '-' : d.d; b.parentNode.querySelectorAll('button').forEach(y => y.setAttribute('aria-pressed', x[d.o] === y.dataset.d)); kaydetDurumu(); },
   bosYapti: () => { const x = S.odev.durumlar; Object.keys(x).forEach(o => { if (x[o] === '-') x[o] = 'Y'; }); S.odev.kirli = true; tazele(); taslakYaz(); },
@@ -1024,7 +1126,11 @@ const IS = {
     f.hedef = d.h === BB ? (var_ ? [] : [BB]) : var_ ? f.hedef.filter(x => x !== d.h) : [...f.hedef.filter(x => x !== BB), d.h]; hedefKur(f); f.kirli = true; yenidenCiz();
   },
   ofVer: d => { formOku(); const f = S.odevForm; f.verilis = d.t; f.tarihElle = true; if (f.teslim < d.t) f.teslim = ekle(d.t, 7); f.kirli = true; yenidenCiz(); }, ofTes: d => { formOku(); const f = S.odevForm; f.teslim = d.t; f.tarihElle = true; f.kirli = true; yenidenCiz(); },
-  ofAd: d => { formOku(); S.odevForm.baslik = d.k; S.odevForm.kirli = true; yenidenCiz(); }, ofListe: () => { formOku(); S.odevForm.acik = !S.odevForm.acik; yenidenCiz(); },
+  ofKonuAc: () => { S.ofAra = ''; ofKonuAcik(!S.ofAcik); }, ofKonuSec: d => { const f = S.odevForm; f.konu = d.k; f.kirli = true; S.ofAra = ''; sec('#ofKonu').value = d.k; ofKonuAcik(false); ofOnizle(); },
+  ofSoru: d => { formOku(); const f = S.odevForm; f.soru = f.soru === d.n ? '' : d.n; f.kirli = true; yenidenCiz(); },
+  ofKitap: d => { formOku(); const f = S.odevForm; if (!f.kitapYeni && f.kitap === d.k) { f.kitap = f.s1 = f.s2 = ''; } else { f.kitap = d.k; f.s1 = f.s2 = ''; } f.kitapYeni = false; f.kirli = true; yenidenCiz(); if (f.kitap && innerWidth >= 900) sec('#ofS1').focus(); },
+  ofKitapYeni: () => { formOku(); const f = S.odevForm; f.kitapYeni = !f.kitapYeni; f.kitap = f.s1 = f.s2 = ''; f.kirli = true; yenidenCiz(); if (f.kitapYeni) sec('#ofKitapAd').focus(); },
+  ofListe: () => { formOku(); S.odevForm.acik = !S.odevForm.acik; yenidenCiz(); },
   ofYapti: () => { formOku(); const f = S.odevForm; f.ogr.forEach(o => { if (!f.durumlar[o]) f.durumlar[o] = 'Y'; }); f.kirli = true; yenidenCiz(); },
   ofDurum: (d, b) => { const f = S.odevForm; f.durumlar[d.o] = f.durumlar[d.o] === d.d ? '' : d.d; f.kirli = true; b.parentNode.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', f.durumlar[d.o] === x.dataset.d)); },
   ofHepsi: () => { formOku(); const f = S.odevForm, l = odevGrubu(f); f.ogr = f.ogr.length === l.length ? [] : l; f.kirli = true; yenidenCiz(); },
@@ -1050,6 +1156,7 @@ const IS = {
   gorusmeYeni: d => yeniForm(() => gorusmeForm({ ogrenci: d.o || '', tur: V.rol === 'rehberlik' ? 'Öğrenciyle' : 'Veliyle telefon', tarih: V.bugun, not: '', paylas: false })), gorusmeDuzenle: d => gorusmeForm(V.gorusmeler.find(g => g.id === d.id)),
 
   /* grup */
+  gfKitapEkle: () => { formOku(); const g = S.grup, a = sec('#gfKitap').value.trim(); if (!a) { sec('#gfKitap').focus(); return; } if (!g.kitaplar.some(k => sade(k) === sade(a))) g.kitaplar.push(a); g.kirli = true; yenidenCiz(); sec('#gfKitap').focus(); }, gfKitapSil: d => { formOku(); S.grup.kitaplar.splice(Number(d.i), 1); S.grup.kirli = true; yenidenCiz(); },
   gfHepsi: () => { formOku(); const g = S.grup, l = grupSuz().map(o => o.id); g.ogr = l.every(x => g.ogr.includes(x)) ? g.ogr.filter(x => !l.includes(x)) : [...new Set([...g.ogr, ...l])]; g.kirli = true; gfTazele(); },
   grupYeni: async () => { if (await birak()) { S.sekme = 'gruplar'; grupAc(null); yukari(); } }, grupAc: async d => { if (await birak()) { S.sekme = 'gruplar'; grupAc(V.gruplar.find(g => g.id === d.id)); yukari(); } },
   saatEkle: () => { const s = S.grup.saatler; s.push({ g: s.length ? s[s.length - 1].g % 7 + 1 : 1, s: s.length ? s[s.length - 1].s : '16:40' }); S.grup.kirli = true; tazele(); }, saatSil: d => { S.grup.saatler.splice(Number(d.i), 1); S.grup.kirli = true; tazele(); },
@@ -1084,6 +1191,8 @@ const IS = {
     if (!v) { b.disabled = false; return; } V = v; kapat(); S.sinif = ''; ciz(); scrollTo(0, 0); bildir('Deneme kaydedildi.');
   },
 };
+/* Sunucu kitabı grubun listesine ekler; ekrandaki liste de aynı anda güncellenir */
+const kitapEkle = (gruplar, kitap) => { const k = kitap.trim().replace(/\s+/g, ' '); if (k) V.gruplar.forEach(g => { if (gruplar.includes(g.id) && !(g.kitaplar || []).some(x => sade(x) === sade(k))) g.kitaplar = [k, ...(g.kitaplar || [])].slice(0, 12); }); };
 const karneGoster = (t, ad) => ac(`<div><h2>Karne hazır</h2><img alt="Karne görseli" style="width:100%;border-radius:14px;border:1px solid var(--cizgi)" src="${t.toDataURL('image/png')}"><p>Telefonda görsele basılı tutup kaydedebilir ya da paylaşabilirsin.</p><div class="arac"><a class="dugme ana" download="${e(ad)}" href="${t.toDataURL('image/png')}">İndir</a><button data-is="kapa">Kapat</button></div></div>`);
 const bulunanlar = a => { const l = V.ogrenciler.filter(o => o.aktif !== false && (V.rol !== 'hoca' || benimOgr().includes(o.id)) && sade(o.ad).includes(sade(a))).sort((x, z) => x.ad.localeCompare(z.ad, 'tr')).slice(0, 8); return l.length ? `<ul class="satirlar">${l.map(o => `<li><button class="satir" data-is="bulAc" data-id="${e(o.id)}">${daire(o)}<span><b>${e(o.ad)}</b><small>${e(sube(o))}</small></span></button></li>`).join('')}</ul>` : bos('', 'Uyan öğrenci yok.'); };
 const odevsizCiz = () => { const l = odevsiz(); sec('#odevsizListe').innerHTML = l.length ? `<ul class="satirlar">${l.map(d => `<li class="satir dar alta" style="${RENK(ogr(Object.keys(d.durumlar)[0]).sinif)}"><span><b>${e(d.grup)}</b><small>${e(kisa(d.tarih))} ${d.saat}${d.konu ? ', ' + e(d.konu) : ''}</small></span><span class="arac"><button class="ana" data-is="odevsizGir" data-id="${e(d.id)}">Ödevi gir</button><button data-is="odevYok" data-id="${e(d.id)}">Ödev yoktu</button></span></li>`).join('')}</ul>` : bos('Hepsi tamam', 'Ödevi girilmemiş ders kalmadı.'); };
@@ -1099,7 +1208,10 @@ const DEGIS = {
   yuRol: a => { yukleOku(); const r = S.yukle.coz.rol, j = Number(a.dataset.j); if (a.value) r.forEach((x, i) => { if (x === a.value) r[i] = ''; }); r[j] = a.value; tazele(); }, yuEsle: a => { yukleOku(); if (a.value === '?') delete S.yukle.elle[a.dataset.i]; else S.yukle.elle[a.dataset.i] = a.value; tazele(); },
   logoSec: async a => { const f = a.files[0]; if (!f) return; try { const u = await logoKucult(f); sec('#logoOn').dataset.logo = u; sec('#logoOn').innerHTML = marka(u) + '<button type="button" class="yalin sil" data-is="logoSil">Logoyu kaldır</button>'; } catch (h) { bildir('Görsel okunamadı. PNG ya da JPG dosyası seç.'); } },
 };
-document.addEventListener('click', o => { const b = o.target.closest('[data-is]'); if (b && !b.disabled && IS[b.dataset.is]) IS[b.dataset.is](b.dataset, b, o); });
+/* Konu listesi: alana dokununca açılır, dışına dokununca kapanır */
+document.addEventListener('focusin', o => { if (S.ofAcik && !o.target.closest('#ofKonuKap')) ofKonuAcik(false); });
+/* Odaklanınca değil dokunuş bitince açılır: açılırken sayfa kaydığı için dokunuş yoksa başka yere düşer */
+document.addEventListener('click', o => { if (o.target.id === 'ofKonu' && !S.ofAcik) { S.ofAra = ''; ofKonuAcik(true); } else if (S.ofAcik && !o.target.closest('#ofKonuKap')) ofKonuAcik(false); const b = o.target.closest('[data-is]'); if (b && !b.disabled && IS[b.dataset.is]) IS[b.dataset.is](b.dataset, b, o); });
 document.addEventListener('change', o => { const t = o.target, a = t.dataset && t.dataset.isC; if (a) DEGIS[a](t); if (t.id === 'f_ogrenci' && sec('#bbKonular')) { S.unite = ''; bbKonular(); } if (/^yu(Ad|Tarih|Goturme|D\d|S\d)/.test(t.id)) yukleOku(); });
 document.addEventListener('input', o => {
   const i = o.target.id;
@@ -1109,11 +1221,17 @@ document.addEventListener('input', o => {
   if (i === 'konu') { S.unite = ''; S.ders.konu = o.target.value; sec('#konular').innerHTML = konuOnerileri(); kaydetDurumu(); }
   if (i === 'gfAra') { S.grup.ara = o.target.value; gfTazele(); }
   if (i === 'ara') { S.ara = o.target.value; sec('#araListe').innerHTML = ARA[V.rol + '.' + S.sekme](); }
-  if (/^of(Baslik|Aciklama)$/.test(i)) S.odevForm.kirli = true;
+  if (/^of(Konu|Soru|Kitap|S1|S2|Aciklama)/.test(i) && S.odevForm) {
+    const f = S.odevForm, t = o.target; f.kirli = true;
+    if (i === 'ofKonu') { f.konu = S.ofAra = t.value; ofKonuAcik(true); }
+    if (/^of(Soru|S1|S2)$/.test(i)) { const r = t.value.replace(/\D/g, '').replace(/^0+/, ''); if (r !== t.value) t.value = r; if (i === 'ofSoru') { f.soru = r; document.querySelectorAll('[data-is=ofSoru]').forEach(b => b.setAttribute('aria-pressed', b.dataset.n === r)); } else f[i === 'ofS1' ? 's1' : 's2'] = r; }
+    if (i === 'ofKitapAd') f.kitap = t.value;
+    ofOnizle();
+  }
   if (/^gf(Ad|Hoca)$/.test(i)) S.grup.kirli = true;
   if (/^yu/.test(i)) S.yukle.kirli = true;
 });
-document.addEventListener('keydown', o => { if (o.key === 'Escape') { if (!sec('#pencere').hidden) kapa(''); else { const c = sec('.menuAcik'); if (c) c.classList.remove('menuAcik'); } } if (o.key === 'Tab' && !sec('#pencere').hidden) { const l = [...sec('#pencere').querySelectorAll('button:not(:disabled),a,input,select,textarea')]; if (!l.length) return; if (o.shiftKey && document.activeElement === l[0]) { l[l.length - 1].focus(); o.preventDefault(); } else if (!o.shiftKey && document.activeElement === l[l.length - 1]) { l[0].focus(); o.preventDefault(); } } });
+document.addEventListener('keydown', o => { if (o.key === 'Enter' && o.target.id === 'ofKonu') { o.preventDefault(); ofKonuAcik(false); o.target.blur(); } if (o.key === 'ArrowDown' && o.target.id === 'ofKonu') { o.preventDefault(); if (!S.ofAcik) ofKonuAcik(true); const b = sec('#ofKonular button'); if (b) b.focus(); } if (o.key === 'Escape') { if (S.ofAcik) ofKonuAcik(false); else if (!sec('#pencere').hidden) kapa(''); else { const c = sec('.menuAcik'); if (c) c.classList.remove('menuAcik'); } } if (o.key === 'Tab' && !sec('#pencere').hidden) { const l = [...sec('#pencere').querySelectorAll('button:not(:disabled),a,input,select,textarea')]; if (!l.length) return; if (o.shiftKey && document.activeElement === l[0]) { l[l.length - 1].focus(); o.preventDefault(); } else if (!o.shiftKey && document.activeElement === l[l.length - 1]) { l[0].focus(); o.preventDefault(); } } });
 document.addEventListener('submit', async o => {
   o.preventDefault(); const f = o.target, b = [...f.querySelectorAll('button')].find(x => x.type === 'submit'); if (b && b.disabled) return; if (b) b.disabled = true;
   try {
@@ -1123,13 +1241,13 @@ document.addEventListener('submit', async o => {
     if (f.id === 'ayarForm') { const v = await islem('kurumKaydet', { ad: sec('#ayAd').value, telefon: sec('#ayTel').value, adres: sec('#ayAdres') ? sec('#ayAdres').value : S.api ? 'https:\/\/script.google.com/macros/s/' + S.api + '/exec' : '', logo: sec('#logoOn').dataset.logo }); if (v) { V = v; tazele(); bildir('Ayarlar kaydedildi.'); } return; }
     formOku();
     if (f.id === 'odevForm') {
-      const x = S.odevForm, ortak = { baslik: x.baslik, aciklama: x.aciklama, verilis: x.verilis, teslim: x.teslim };
-      if (!x.hedef.length) { bildir('Ödevin kime verildiğini seç.'); return; } if (!x.baslik.trim()) { bildir('Ödevin adını yaz.'); sec('#ofBaslik').focus(); return; } if (x.hedef.length === 1 && !x.ogr.length) { bildir('En az bir öğrenci seç.'); if (!x.acik) { x.acik = true; yenidenCiz(); } return; }
-      if (x.hedef.length > 1) { const l = await islem('odevCokluKaydet', { ...ortak, gruplar: x.hedef }); if (l) { l.forEach(k => koy(V.odevler, k)); kapat(); S.suz = 'guncel'; yukari(); bildir(l.length + ' gruba ödev verildi.'); } return; }
+      const x = S.odevForm, ortak = { konu: x.konu, soru: x.soru, kitap: x.kitap, sayfa: odevSayfa(x), aciklama: x.aciklama, verilis: x.verilis, teslim: x.teslim };
+      if (!x.hedef.length) { bildir('Ödevin kime verildiğini seç.'); return; } if (!x.konu.trim() && !x.kitap.trim()) { bildir('Konuyu listeden seç ya da yaz.'); ofKonuAcik(true); return; } if (x.s2 && Number(x.s2) < Number(x.s1)) { bildir('Son sayfa ilk sayfadan küçük olamaz.'); sec('#ofS2').focus(); return; } if (x.hedef.length === 1 && !x.ogr.length) { bildir('En az bir öğrenci seç.'); if (!x.acik) { x.acik = true; yenidenCiz(); } return; }
+      if (x.hedef.length > 1) { const l = await islem('odevCokluKaydet', { ...ortak, gruplar: x.hedef }); if (l) { l.forEach(k => koy(V.odevler, k)); kitapEkle(x.hedef, x.kitap); kapat(); S.suz = 'guncel'; yukari(); bildir(l.length + ' gruba ödev verildi.'); } return; }
       const k = await islem('odevKaydet', { ...ortak, id: x.id, grupId: x.hedef[0], ogrenciler: x.ogr, durumlar: sonucluMu(x) ? x.durumlar : undefined });
-      if (k) { koy(V.odevler, k); S.suz = /kontrol|suren/.test(odevDurumu(k)[0]) ? 'guncel' : 'onay'; odevAc(k); yukari(); bildir(x.id ? 'Ödev güncellendi.' : k.onay === 'Bekliyor' ? 'Ödev ve sonuçları kaydedildi, idare onayına düştü.' : 'Ödev kaydedildi. Aşağıdan velilere bildirebilirsin.'); }
+      if (k) { koy(V.odevler, k); kitapEkle(x.hedef, x.kitap); S.suz = /kontrol|suren/.test(odevDurumu(k)[0]) ? 'guncel' : 'onay'; odevAc(k); yukari(); bildir(x.id ? 'Ödev güncellendi.' : k.onay === 'Bekliyor' ? 'Ödev ve sonuçları kaydedildi, idare onayına düştü.' : 'Ödev kaydedildi. Aşağıdan velilere bildirebilirsin.'); }
     }
-    if (f.id === 'grupForm') { const x = S.grup, v = await islem('grupKaydet', { id: x.id, hocaId: x.hocaId, ad: x.ad, ogrenciler: x.ogr, saatler: x.saatler }); if (v) { V = v; kapat(); yukari(); bildir('Grup kaydedildi.'); } }
+    if (f.id === 'grupForm') { const x = S.grup, son = sec('#gfKitap').value.trim(), v = await islem('grupKaydet', { id: x.id, hocaId: x.hocaId, ad: x.ad, ogrenciler: x.ogr, saatler: x.saatler, kitaplar: son ? [...x.kitaplar, son] : x.kitaplar }); if (v) { V = v; kapat(); yukari(); bildir('Grup kaydedildi.'); } }
   } finally { if (b && b.isConnected) b.disabled = false; }
 });
 addEventListener('beforeunload', o => { if (V && kirli()) o.preventDefault(); });
@@ -1143,7 +1261,7 @@ const agDurumu = () => { const v = sec('#agYok'); if (navigator.onLine === false
 addEventListener('online', agDurumu); addEventListener('offline', agDurumu);
 /* Uygulama uzun süre arkada kaldıysa açılınca bilgileri sessizce yeniler */
 let gidis = 0;
-document.addEventListener('visibilitychange', async () => { if (document.hidden) { gidis = Date.now(); return; } if (!V || !S.token || window.ORNEK_RUN || !gidis || Date.now() - gidis < 10 * 60000 || kirli() || !sec('#pencere').hidden || S.dosya || S.yukle) return; try { V = await sor('verileriGetir', S.token); if (!kirli() && sec('#pencere').hidden) { if (S.ders) dersAc(S.ders.grupId, S.ders.tarih, S.ders.saat); else if (S.odev) { const o = V.odevler.find(x => x.id === S.odev.kayit.id); if (o) odevAc(o); else kapat(); } tazele(); } } catch (h) { /* sonraki işlemde yeniden denenir */ } });
+document.addEventListener('visibilitychange', async () => { if (document.hidden) { gidis = Date.now(); return; } if (!V || !S.token || window.ORNEK_RUN || !gidis || Date.now() - gidis < 10 * 60000 || kirli() || !sec('#pencere').hidden || S.dosya || S.yukle) return; try { const gun = V.bugun; V = await sor('verileriGetir', S.token); if (!kirli() && sec('#pencere').hidden) { if (S.ders) dersAc(S.ders.grupId, S.ders.tarih, S.ders.saat); else if (S.odev) { const o = V.odevler.find(x => x.id === S.odev.kayit.id); if (o) odevAc(o); else kapat(); } tazele(); if (V.bugun !== gun) ozetSor(); } } catch (h) { /* sonraki işlemde yeniden denenir */ } });
 
 /* ------------------------------------------------------------------ giriş */
 const girisEkrani = () => `<div class="kapak"><div><h1>${e(KURUM)}</h1><p>${UYG}</p></div><form id="giris">
@@ -1160,6 +1278,7 @@ const girisSonrasi = r => {
   if (!ayni) { kapat(); Object.assign(S, { gun: V.bugun, ekDersler: [], suz: 'guncel', sinif: '', alt: 'gunluk', secili: {}, sekme: 'genel', takip: V.rol === 'rehberlik' ? 'takip' : 'hepsi', linkler: null }); }
   ciz(); if (!ayni) scrollTo(0, 0);
   if (V.rol === 'hoca' && !S.ders) taslakSor();
+  if (!ayni) ozetSor();
 };
 const gir = async (kod, hatirla) => { try { girisSonrasi(await sor('girisYap', kod, !!hatirla)); } catch (h) { S.hata = hataMetni(h); ciz(); } };
 const veliAc = async anahtar => { S.veliAnahtar = anahtar; try { S.veli = await sor('veliVerisi', anahtar); S.dosyaTur = 'hepsi'; S.dosyaSay = 25; S.karne = null; ciz(); } catch (h) { sec('#kok').innerHTML = `<div class="kapak"><div><h1>${e(KURUM)}</h1></div><div class="kart"><h2>Sayfa açılamadı</h2><p>${e(hataMetni(h))}</p><button class="ana" data-is="tekrar">Yeniden dene</button></div></div>`; } };

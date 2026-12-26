@@ -1,5 +1,5 @@
 /* Uygulamanın kabuğunu saklar: yavaş internette de hemen açılır. Öğrenci kayıtları burada tutulmaz. */
-const SURUM = 'ets-df8759731b', DOSYALAR = ["./", "stil.css?v=a0b54be183", "uygulama.js?v=a0b54be183", "kur.js?v=a0b54be183", "eski.js?v=a0b54be183", "kurum.js?v=e3b0c44298", "simge-192.png", "yazi/figtree-latin.woff2", "yazi/figtree-latin-ext.woff2", "yazi/gabarito-latin.woff2", "yazi/gabarito-latin-ext.woff2"];
+const SURUM = 'ets-36dac22ea7', DOSYALAR = ["./", "stil.css?v=a0fc364cee", "uygulama.js?v=a0fc364cee", "kur.js?v=a0fc364cee", "eski.js?v=a0fc364cee", "kurum.js?v=e3b0c44298", "simge-192.png", "yazi/figtree-latin.woff2", "yazi/figtree-latin-ext.woff2", "yazi/gabarito-latin.woff2", "yazi/gabarito-latin-ext.woff2"];
 self.addEventListener('install', o => { o.waitUntil(caches.open(SURUM).then(c => c.addAll(DOSYALAR)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', o => { o.waitUntil(caches.keys().then(l => Promise.all(l.filter(x => x.indexOf('ets-') === 0 && x !== SURUM).map(x => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', o => {
